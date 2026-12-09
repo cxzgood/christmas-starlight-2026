@@ -1029,6 +1029,7 @@ export function createEnvironment(scene, opts = {}) {
   const chorusDustUniforms = {
     uTime: { value: 0 },
     uChorus: { value: 0 },
+    uDrop: { value: 0 },
     uPixelRatio: { value: dpr },
   };
   const chorusDustMat = new THREE.ShaderMaterial({
@@ -1040,6 +1041,7 @@ export function createEnvironment(scene, opts = {}) {
       attribute vec4 aMeta;
       uniform float uTime;
       uniform float uChorus;
+      uniform float uDrop;
       uniform float uPixelRatio;
       varying float vAlpha;
       varying float vTint;
@@ -1053,10 +1055,10 @@ export function createEnvironment(scene, opts = {}) {
         pos.z += cos(uTime * 0.75 + phase * 1.2) * 0.55;
         float env = smoothstep(0.0, 1.4, pos.y) * (1.0 - smoothstep(10.5, 13.2, pos.y));
         float twinkle = 0.55 + 0.45 * sin(uTime * 3.2 + phase);
-        vAlpha = clamp(uChorus, 0.0, 1.2) * env * twinkle * 0.75;
+        vAlpha = clamp(uChorus + uDrop * 0.65, 0.0, 1.35) * env * twinkle * 0.75;
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(aMeta.y * 36.0 * uPixelRatio * min(1.0, uChorus * 1.4) / max(1.0, -mv.z), 0.0, 15.0);
+        gl_PointSize = clamp(aMeta.y * 36.0 * uPixelRatio * min(1.35, uChorus * 1.4 + uDrop * 0.75) / max(1.0, -mv.z), 0.0, 18.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -1110,6 +1112,7 @@ export function createEnvironment(scene, opts = {}) {
   meteorGeo.setAttribute('aMeta', new THREE.BufferAttribute(meteorMeta, 2));
   const meteorUniforms = {
     uChorus: { value: 0 },
+    uDrop: { value: 0 },
     uPixelRatio: { value: dpr },
   };
   const meteorMat = new THREE.ShaderMaterial({
@@ -1120,15 +1123,16 @@ export function createEnvironment(scene, opts = {}) {
     vertexShader: /* glsl */ `
       attribute vec2 aMeta;
       uniform float uChorus;
+      uniform float uDrop;
       uniform float uPixelRatio;
       varying float vAlpha;
       varying float vRatio;
       void main() {
         vRatio = aMeta.x;
-        vAlpha = clamp(uChorus, 0.0, 1.1) * pow(aMeta.x, 1.45);
+        vAlpha = clamp(uChorus + uDrop * 0.75, 0.0, 1.3) * pow(aMeta.x, 1.45);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((16.0 + 48.0 * pow(aMeta.x, 2.2)) * min(1.0, uChorus * 1.4) * uPixelRatio / max(1.0, -mv.z), 0.0, 16.0);
+        gl_PointSize = clamp((16.0 + 48.0 * pow(aMeta.x, 2.2)) * min(1.4, uChorus * 1.4 + uDrop * 0.85) * uPixelRatio / max(1.0, -mv.z), 0.0, 20.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -1149,10 +1153,70 @@ export function createEnvironment(scene, opts = {}) {
   meteorPoints.visible = false;
   group.add(meteorPoints);
 
+  // 12. 3D Expanding Galactic Supernova Shockwave Ring (Chorus Transition Spectacle)
+  const chorusShockUniforms = {
+    uTime: { value: 0 },
+    uDrop: { value: 0 },
+  };
+  const chorusShockGeo = new THREE.PlaneGeometry(54, 54);
+  chorusShockGeo.rotateX(-Math.PI / 2);
+  const chorusShockMat = new THREE.ShaderMaterial({
+    uniforms: chorusShockUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uDrop;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+
+        float ang = atan(p.y, p.x);
+        float progress = 1.0 - clamp(uDrop, 0.0, 1.0);
+        float r1 = 0.04 + pow(progress, 0.78) * 0.92;
+        float r2 = max(0.0, r1 - 0.11);
+
+        float ring1 = exp(-pow((r - r1) / 0.032, 2.0));
+        float trail1 = smoothstep(r1 - 0.18, r1, r) * step(r, r1) * 0.42;
+        float ring2 = exp(-pow((r - r2) / 0.028, 2.0)) * step(0.02, r2);
+
+        float rays = 0.65 + 0.35 * sin(ang * 12.0 - uTime * 3.8) * cos(ang * 5.0 + uTime * 2.1);
+        float env = smoothstep(0.0, 0.08, progress) * pow(clamp(uDrop, 0.0, 1.0), 0.85) * (1.0 - smoothstep(0.86, 1.0, r));
+
+        vec3 gold = vec3(1.0, 0.88, 0.56);
+        vec3 rose = vec3(1.0, 0.48, 0.80);
+        vec3 diamond = vec3(0.86, 0.96, 1.0);
+
+        vec3 col1 = mix(gold, diamond, 0.38 * rays) * (ring1 * (1.15 + 0.45 * rays) + trail1);
+        vec3 col2 = rose * ring2 * 0.85;
+        vec3 finalCol = (col1 + col2) * env;
+        float alpha = clamp((ring1 * 0.95 + trail1 * 0.55 + ring2 * 0.65) * env, 0.0, 1.0);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(finalCol * 1.45, alpha);
+      }
+    `,
+  });
+  const chorusShockMesh = new THREE.Mesh(chorusShockGeo, chorusShockMat);
+  chorusShockMesh.position.y = 2.6;
+  chorusShockMesh.frustumCulled = false;
+  chorusShockMesh.visible = false;
+  group.add(chorusShockMesh);
+
   return {
     spawnIceRipple,
     getFloorMesh: () => floorMesh,
-    update(time, { progress, ringExpand, ringWave, audio, bass = 0, scatter = 0, chorus = 0, snowIntensity, theme, auroraWeights = [1, 0, 0, 0, 0], starPos, starReflect = 0 }) {
+    update(time, { progress, ringExpand, ringWave, audio, bass = 0, scatter = 0, chorus = 0, chorusDrop = 0, snowIntensity, theme, auroraWeights = [1, 0, 0, 0, 0], starPos, starReflect = 0 }) {
       const dt = lastTime > 0 ? Math.min(0.05, Math.max(0.001, time - lastTime)) : 0.016;
       lastTime = time;
 
@@ -1191,7 +1255,7 @@ export function createEnvironment(scene, opts = {}) {
       starUniforms.uTime.value = time;
       auroraUniforms.uTime.value = time;
       auroraUniforms.uAudio.value = audio;
-      auroraUniforms.uChorus.value = chorus;
+      auroraUniforms.uChorus.value = chorus + chorusDrop * 0.85;
       auroraUniforms.uWeights0.value.set(
         auroraWeights[0],
         auroraWeights[1],
@@ -1220,7 +1284,7 @@ export function createEnvironment(scene, opts = {}) {
       ringUniforms.uExpand.value = ringExpand;
       ringUniforms.uWave.value = ringWave;
       ringUniforms.uAudio.value = audio;
-      ringUniforms.uChorus.value = chorus;
+      ringUniforms.uChorus.value = chorus + chorusDrop * 0.75;
       ringUniforms.uRingColor.value.copy(theme.groundRing);
       ringUniforms.uAccentColor.value.copy(theme.ribbonA);
 
@@ -1228,15 +1292,23 @@ export function createEnvironment(scene, opts = {}) {
       snowUniforms.uSnowIntensity.value = snowIntensity;
       snowUniforms.uChorus.value = chorus;
 
-      chorusDustPoints.visible = chorus > 0.01;
+      chorusDustPoints.visible = chorus > 0.01 || chorusDrop > 0.02;
       if (chorusDustPoints.visible) {
         chorusDustUniforms.uTime.value = time;
         chorusDustUniforms.uChorus.value = chorus;
+        chorusDustUniforms.uDrop.value = chorusDrop;
       }
 
-      meteorPoints.visible = chorus > 0.05;
+      chorusShockMesh.visible = chorusDrop > 0.01;
+      if (chorusShockMesh.visible) {
+        chorusShockUniforms.uTime.value = time;
+        chorusShockUniforms.uDrop.value = chorusDrop;
+      }
+
+      meteorPoints.visible = chorus > 0.05 || chorusDrop > 0.04;
       if (meteorPoints.visible) {
         meteorUniforms.uChorus.value = chorus;
+        meteorUniforms.uDrop.value = chorusDrop;
         for (let m = 0; m < METEOR_COUNT; m++) {
           const mt = meteors[m];
           const cycle = ((time + mt.phase) % mt.period) / mt.period;

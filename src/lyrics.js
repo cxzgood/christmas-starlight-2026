@@ -66,16 +66,24 @@ function isChristmasListTrack(playbackInfo) {
 
 export function getChorusState(playbackInfo) {
   if (!isChristmasListTrack(playbackInfo)) {
-    return { isChorus: false, isClimax: false, targetIntensity: 0.0 };
+    return { isChorus: false, isClimax: false, targetIntensity: 0.0, preCharge: 0.0 };
   }
   const t = playbackInfo.currentTime || 0;
+  const dropTimes = [44.0, 107.3, 133.3, 146.3];
+  let preCharge = 0.0;
+  for (const dtMark of dropTimes) {
+    if (t >= dtMark - 1.25 && t < dtMark) {
+      const p = (t - (dtMark - 1.25)) / 1.25;
+      preCharge = Math.max(preCharge, p * p);
+    }
+  }
   if (t > 133.2 && t <= 166.5) {
-    return { isChorus: true, isClimax: true, targetIntensity: 1.25 };
+    return { isChorus: true, isClimax: true, targetIntensity: 1.25, preCharge };
   }
   if ((t >= 43.8 && t <= 73.2) || (t >= 107.1 && t <= 133.2)) {
-    return { isChorus: true, isClimax: false, targetIntensity: 1.0 };
+    return { isChorus: true, isClimax: false, targetIntensity: 1.0, preCharge };
   }
-  return { isChorus: false, isClimax: false, targetIntensity: 0.0 };
+  return { isChorus: false, isClimax: false, targetIntensity: 0.0, preCharge };
 }
 
 export function getActiveLyricIndex(playbackInfo) {

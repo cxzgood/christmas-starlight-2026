@@ -328,6 +328,13 @@ function replayIntro() {
   }
   lastCueTime = -1;
   chorusMix = 0;
+  preChargeMix = 0;
+  chorusDropImpulse = 0;
+  clearChorusCueTimers();
+  if (camera.fov !== 45) {
+    camera.fov = 45;
+    camera.updateProjectionMatrix();
+  }
   const f = getFraming();
   camera.position.set(0.4, f.startY, f.startZ);
   controls.target.set(f.targetX, f.targetY, 0);
@@ -754,6 +761,14 @@ let lastLyricPaused = false;
 let lastLyricSupported = true;
 let lastCueTime = -1;
 let chorusMix = 0;
+let preChargeMix = 0;
+let chorusDropImpulse = 0;
+const chorusCueTimers = [];
+function clearChorusCueTimers() {
+  while (chorusCueTimers.length) {
+    clearTimeout(chorusCueTimers.pop());
+  }
+}
 
 window.__christmasApp = {
   seekBgm: (s) => musicBox.seek(s),
@@ -858,20 +873,45 @@ function updateMusicalCues(playback) {
       if (cue.type === 'wave') {
         waveProgress = -0.15;
       } else if (cue.type === 'chorus-drop') {
+        chorusDropImpulse = 1.0;
         waveProgress = -0.15;
         ringWave = 0.0;
-        fireworks.launchFirework(new THREE.Vector3(-4.2, 6.8, -5.8), activeTheme, { golden: true });
-        fireworks.launchFirework(new THREE.Vector3(4.2, 6.8, -5.8), activeTheme, { golden: true });
+        const curIdx = THEME_ORDER.indexOf(targetThemeId);
+        setTheme(THEME_ORDER[(curIdx + 1) % THEME_ORDER.length], { silent: true });
         cycleAuroraStyle({ silent: true });
+        fireworks.launchFirework(new THREE.Vector3(-5.2, 6.8, -5.8), activeTheme, { golden: true });
+        fireworks.launchFirework(new THREE.Vector3(5.2, 6.8, -5.8), activeTheme, { golden: true });
+        fireworks.launchHeartFirework(new THREE.Vector3(0.0, 8.3, -4.8), activeTheme);
+        chorusCueTimers.push(
+          setTimeout(() => {
+            if (experienceStarted && introPhase === 'photo-show') {
+              fireworks.launchFirework(new THREE.Vector3(-2.6, 8.5, -5.2), activeTheme, { forcedType: 1, golden: true });
+              fireworks.launchFirework(new THREE.Vector3(2.6, 8.5, -5.2), activeTheme, { forcedType: 1, golden: true });
+            }
+          }, 320)
+        );
       } else if (cue.type === 'bridge-lift') {
+        chorusDropImpulse = 0.78;
+        waveProgress = -0.15;
         ringWave = 0.0;
+        cycleAuroraStyle({ silent: true });
         fireworks.launchFirework(new THREE.Vector3(-4.6, 6.2, -5.5), activeTheme, { forcedType: 1, golden: true });
         fireworks.launchFirework(new THREE.Vector3(4.6, 6.2, -5.5), activeTheme, { forcedType: 1, golden: true });
       } else if (cue.type === 'bridge-climax') {
+        chorusDropImpulse = 1.0;
         waveProgress = -0.15;
         ringWave = 0.0;
-        fireworks.launchFirework(new THREE.Vector3(-3.8, 7.4, -5.4), activeTheme, { forcedType: 0, golden: true });
-        fireworks.launchFirework(new THREE.Vector3(3.8, 7.4, -5.4), activeTheme, { forcedType: 0, golden: true });
+        cycleAuroraStyle({ silent: true });
+        fireworks.launchFirework(new THREE.Vector3(-4.4, 7.2, -5.4), activeTheme, { forcedType: 0, golden: true });
+        fireworks.launchFirework(new THREE.Vector3(4.4, 7.2, -5.4), activeTheme, { forcedType: 0, golden: true });
+        chorusCueTimers.push(
+          setTimeout(() => {
+            if (experienceStarted && introPhase === 'photo-show') {
+              fireworks.launchHeartFirework(new THREE.Vector3(-3.0, 7.9, -4.8), activeTheme);
+              fireworks.launchHeartFirework(new THREE.Vector3(3.0, 7.9, -4.8), activeTheme);
+            }
+          }, 260)
+        );
       } else if (cue.type === 'heart') {
         waveProgress = -0.15;
         fireworks.launchHeartFirework(new THREE.Vector3(0.0, 7.3, -4.6), activeTheme);
@@ -1495,6 +1535,14 @@ function animate() {
   const lyricState = getActiveLyricIndex(playback);
   const chorusState = getChorusState(playback);
   chorusMix += (chorusState.targetIntensity - chorusMix) * Math.min(1, dt * 2.2);
+  preChargeMix += ((chorusState.preCharge || 0) - preChargeMix) * Math.min(1, dt * 6.0);
+  chorusDropImpulse = Math.max(0, chorusDropImpulse - dt * 0.56);
+
+  const targetFov = 45 + Math.sin(chorusDropImpulse * Math.PI) * 4.2 - preChargeMix * 1.6;
+  if (Math.abs(camera.fov - targetFov) > 0.01) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 7.0);
+    camera.updateProjectionMatrix();
+  }
   const heroAtmo = photoGallery.getHeroAtmosphere();
   syncRenderTheme(heroAtmo);
   scene.fog.color.copy(renderTheme.fogColor);
@@ -1625,7 +1673,10 @@ function animate() {
   }
 
   // Boost galaxy rotation speed smoothly while scattered & during Chorus
-  const targetRotSpeed = scattered ? 0.80 + chorusMix * 0.35 : 0.45 + chorusMix * 0.18;
+  const targetRotSpeed =
+    (scattered ? 0.80 + chorusMix * 0.35 : 0.45 + chorusMix * 0.18) +
+    chorusDropImpulse * 2.15 +
+    preChargeMix * 0.45;
   controls.autoRotateSpeed += (targetRotSpeed - controls.autoRotateSpeed) * Math.min(1, dt * 3.0);
 
   // Starburst nebula scatter interpolation
@@ -1651,6 +1702,8 @@ function animate() {
   fir.uniforms.uWaveProgress.value = waveProgress;
   fir.uniforms.uAudio.value = Math.min(1.6, audioEnergy + audioBands.bass * 0.7 + audioBands.beat * 0.45);
   fir.uniforms.uChorus.value = chorusMix;
+  fir.uniforms.uPreCharge.value = preChargeMix;
+  fir.uniforms.uChorusDrop.value = chorusDropImpulse;
   fir.uniforms.uPrism.value = renderTheme.prismMode;
   fir.uniforms.uNeedleDeep.value.copy(renderTheme.needleDeep);
   fir.uniforms.uNeedleMid.value.copy(renderTheme.needleMid);
@@ -1660,9 +1713,15 @@ function animate() {
   fir.uniforms.uGlowAccent.value.copy(renderTheme.ribbonA);
 
   bloomPass.strength = THREE.MathUtils.clamp(
-    0.42 + audioBands.bass * 0.12 + audioBands.beat * 0.18 + chorusMix * 0.06 - heroAtmo.focus * 0.06,
+    0.42 +
+      audioBands.bass * 0.12 +
+      audioBands.beat * 0.18 +
+      chorusMix * 0.06 +
+      chorusDropImpulse * 0.24 +
+      preChargeMix * 0.06 -
+      heroAtmo.focus * 0.06,
     0.32,
-    0.78
+    0.94
   );
   treeWarmLight.color.copy(renderTheme.ribbonA);
   treeWarmLight.intensity = 1.1 + audioBands.energy * 0.72 + audioBands.bass * 1.25 + audioBands.beat * 0.75;
@@ -1691,6 +1750,7 @@ function animate() {
     bass: audioBands.bass,
     scatter: scatterMix,
     chorus: chorusMix,
+    chorusDrop: chorusDropImpulse,
     snowIntensity: snowModes[snowModeIdx].value,
     theme: renderTheme,
     auroraWeights,
