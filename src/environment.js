@@ -522,7 +522,7 @@ export function createEnvironment(scene, opts = {}) {
         if (uChorusDrop > 0.01) {
           float dropProg = 1.0 - clamp(uChorusDrop, 0.0, 1.0);
           float dropIceR = dropProg * 34.0;
-          float iceWave = exp(-pow((d - dropIceR) / 1.85, 2.0)) * smoothstep(0.0, 0.12, uChorusDrop) * pow(clamp(uChorusDrop, 0.0, 1.0), 0.75);
+          float iceWave = exp(-pow((d - dropIceR) / 1.85, 2.0)) * smoothstep(0.0, 0.12, uChorusDrop) * pow(max(0.0001, clamp(uChorusDrop, 0.0, 1.0)), 0.75);
           col += mix(vec3(1.0, 0.90, 0.62), vec3(1.0, 0.50, 0.82), 0.4) * iceWave * 0.62;
         }
         float alpha = max(1.0 - smoothstep(12.0, 46.0, d), clamp(rippleEnergy, 0.0, 0.92));
@@ -1203,7 +1203,7 @@ export function createEnvironment(scene, opts = {}) {
 
         float ang = atan(p.y, p.x);
         float progress = 1.0 - clamp(uDrop, 0.0, 1.0);
-        float r1 = 0.04 + pow(progress, 0.78) * 0.92;
+        float r1 = 0.04 + pow(max(0.0001, progress), 0.78) * 0.92;
         float r2 = max(0.0, r1 - 0.11);
 
         float ring1 = exp(-pow((r - r1) / 0.032, 2.0));
@@ -1211,7 +1211,7 @@ export function createEnvironment(scene, opts = {}) {
         float ring2 = exp(-pow((r - r2) / 0.028, 2.0)) * step(0.02, r2);
 
         float rays = 0.60 + 0.40 * sin(ang * 16.0 - uTime * 4.4) * cos(ang * 6.0 + uTime * 2.5);
-        float env = smoothstep(0.0, 0.08, progress) * pow(clamp(uDrop, 0.0, 1.0), 0.78) * (1.0 - smoothstep(0.86, 1.0, r));
+        float env = smoothstep(0.0, 0.08, progress) * pow(max(0.0001, clamp(uDrop, 0.0, 1.0)), 0.78) * (1.0 - smoothstep(0.86, 1.0, r));
 
         vec3 gold = vec3(1.0, 0.88, 0.56);
         vec3 rose = vec3(1.0, 0.48, 0.80);
@@ -1262,14 +1262,15 @@ export function createEnvironment(scene, opts = {}) {
 
         float ang = atan(p.y, p.x);
         float progress = 1.0 - clamp(uDrop, 0.0, 1.0);
-        float dropEnv = smoothstep(0.0, 0.09, progress) * pow(clamp(uDrop, 0.0, 1.0), 0.72) * (1.0 - smoothstep(0.82, 1.0, r));
+        float pPow = pow(max(0.0001, progress), 0.72);
+        float dropEnv = smoothstep(0.0, 0.09, progress) * pow(max(0.0001, clamp(uDrop, 0.0, 1.0)), 0.72) * (1.0 - smoothstep(0.82, 1.0, r));
 
         // 16 rotating anamorphic starburst god-ray beams + soft flare core
-        float beamsMain = pow(max(0.0, cos(ang * 8.0 + uTime * 2.2)), 5.0);
-        float beamsSub = pow(max(0.0, sin(ang * 12.0 - uTime * 3.1)), 6.0) * 0.65;
+        float beamsMain = pow(max(0.0001, cos(ang * 8.0 + uTime * 2.2)), 5.0);
+        float beamsSub = pow(max(0.0001, sin(ang * 12.0 - uTime * 3.1)), 6.0) * 0.65;
         float rayFade = (1.0 - smoothstep(0.05, 0.96, r)) * exp(-r * 1.45);
-        float portalRing = exp(-pow((r - (0.08 + pow(progress, 0.72) * 0.85)) / 0.042, 2.0));
-        float echoHalo = exp(-pow((r - max(0.0, pow(progress, 0.72) * 0.85 - 0.10)) / 0.036, 2.0)) * step(0.14, progress);
+        float portalRing = exp(-pow((r - (0.08 + pPow * 0.85)) / 0.042, 2.0));
+        float echoHalo = exp(-pow((r - max(0.0, pPow * 0.85 - 0.10)) / 0.036, 2.0)) * step(0.14, progress);
 
         vec3 gold = vec3(1.0, 0.86, 0.52);
         vec3 rose = vec3(1.0, 0.48, 0.80);

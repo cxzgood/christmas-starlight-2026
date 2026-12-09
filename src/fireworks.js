@@ -2,6 +2,23 @@ import * as THREE from 'three';
 import { TAU } from './common.js';
 
 const MAX_PARTICLES = 8500;
+const FALLBACK_STAR_COLOR = new THREE.Color('#ffe8a6');
+const FALLBACK_RIBBON_COLOR = new THREE.Color('#ffcf6e');
+const FALLBACK_NEEDLE_COLOR = new THREE.Color('#7de2ff');
+const FALLBACK_THEME = {
+  starColor: FALLBACK_STAR_COLOR,
+  ribbonA: FALLBACK_RIBBON_COLOR,
+  needleBright: FALLBACK_NEEDLE_COLOR,
+};
+
+function resolveTheme(theme) {
+  if (!theme) return FALLBACK_THEME;
+  return {
+    starColor: theme.starColor || FALLBACK_STAR_COLOR,
+    ribbonA: theme.ribbonA || FALLBACK_RIBBON_COLOR,
+    needleBright: theme.needleBright || FALLBACK_NEEDLE_COLOR,
+  };
+}
 
 /**
  * Real-time 3D particle fireworks with rising rockets and 4 burst shapes:
@@ -103,6 +120,7 @@ export function createFireworks(scene, onBurstAudio) {
   }
 
   function burst(origin, theme, opts = {}) {
+    const safeTheme = resolveTheme(theme);
     const { forcedType = null, golden = false, grandHeart = false } = opts;
     const type = forcedType !== null ? forcedType : Math.floor(Math.random() * 4);
     const palette = golden
@@ -114,9 +132,9 @@ export function createFireworks(scene, onBurstAudio) {
           new THREE.Color('#ffffff'),
         ]
       : [
-          theme.starColor.clone(),
-          theme.ribbonA.clone(),
-          theme.needleBright.clone(),
+          safeTheme.starColor.clone(),
+          safeTheme.ribbonA.clone(),
+          safeTheme.needleBright.clone(),
           new THREE.Color('#ff8bb3'),
           new THREE.Color('#ffffff'),
         ];
@@ -174,7 +192,7 @@ export function createFireworks(scene, onBurstAudio) {
           vx = Math.sin(phi) * Math.cos(theta) * speed;
           vy = Math.cos(phi) * speed;
           vz = Math.sin(phi) * Math.sin(theta) * speed;
-          col = theme.starColor;
+          col = safeTheme.starColor;
         }
       } else if (type === 4) {
         // NovaCrown: Outer golden-rose chrysanthemum crown + inner willow + horizontal shock ring
@@ -286,8 +304,9 @@ export function createFireworks(scene, onBurstAudio) {
   }
 
   function launchFirework(targetPos, theme, opts = {}) {
+    const safeTheme = resolveTheme(theme);
     if (opts.instant) {
-      burst(targetPos, theme, opts);
+      burst(targetPos, safeTheme, opts);
       return;
     }
     const startX = targetPos.x + (Math.random() - 0.5) * 1.6;
@@ -300,21 +319,22 @@ export function createFireworks(scene, onBurstAudio) {
       target: targetPos.clone(),
       elapsed: 0,
       duration,
-      theme,
+      theme: safeTheme,
       opts,
     });
   }
 
   function instantBurst(targetPos, theme, opts = {}) {
-    burst(targetPos, theme, opts);
+    burst(targetPos, resolveTheme(theme), opts);
   }
 
   function launchHeartFirework(targetPos, theme, opts = {}) {
+    const safeTheme = resolveTheme(theme);
     if (opts.instant) {
-      burst(targetPos, theme, { forcedType: 3, grandHeart: true });
+      burst(targetPos, safeTheme, { forcedType: 3, grandHeart: true });
       return;
     }
-    launchFirework(targetPos, theme, { forcedType: 3, grandHeart: true, duration: 0.48 });
+    launchFirework(targetPos, safeTheme, { forcedType: 3, grandHeart: true, duration: 0.48 });
   }
 
   function launchFinaleSalvo(theme) {
@@ -383,7 +403,7 @@ export function createFireworks(scene, onBurstAudio) {
           if (roll < 0.24) {
             launchFirework(new THREE.Vector3(tx, ty, tz), theme, { forcedType: 4, golden: true });
           } else if (roll < 0.38) {
-            launchHeartFirework(new THREE.Vector3(tx * 0.72, ty + 0.5, tz));
+            launchHeartFirework(new THREE.Vector3(tx * 0.72, ty + 0.5, tz), theme);
           } else {
             launchFirework(new THREE.Vector3(tx, ty, tz), theme, { golden: isChorusNow && roll < 0.72 });
           }
@@ -400,6 +420,7 @@ export function createFireworks(scene, onBurstAudio) {
         rk.pos.x += Math.sin(t * 9.0) * 0.04;
 
         // Golden tail sparks
+        const rkStarColor = (rk.theme && rk.theme.starColor) || FALLBACK_STAR_COLOR;
         for (let k = 0; k < 2; k++) {
           spawnParticle(
             rk.pos.x,
@@ -408,7 +429,7 @@ export function createFireworks(scene, onBurstAudio) {
             (Math.random() - 0.5) * 0.45,
             -1.2 - Math.random() * 0.8,
             (Math.random() - 0.5) * 0.45,
-            rk.theme.starColor,
+            rkStarColor,
             0.95,
             0.38,
             0.94,
