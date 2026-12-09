@@ -933,6 +933,8 @@ export function createPhotoGallery(scene, camera, opts = {}) {
   const camUp = new THREE.Vector3();
   const camToCenterDir = new THREE.Vector3();
   const heroPos = new THREE.Vector3();
+  const heroBottomWorld = new THREE.Vector3();
+  let heroBottomScreenRatio = 0.62;
   const heroQuat = new THREE.Quaternion();
   const microEuler = new THREE.Euler();
   const microQuat = new THREE.Quaternion();
@@ -1166,6 +1168,12 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       .copy(camera.position)
       .addScaledVector(camForward, heroDist)
       .addScaledVector(camUp, isPortrait ? 0.34 : -0.02);
+
+    heroBottomWorld
+      .copy(heroPos)
+      .addScaledVector(camUp, -(slot.cardH * 0.5 + 0.045));
+    heroBottomWorld.project(camera);
+    heroBottomScreenRatio = THREE.MathUtils.clamp((1 - heroBottomWorld.y) * 0.5, 0.45, 0.72);
 
     heroPos.addScaledVector(camUp, Math.sin(time * 1.4 + slot.bobPhase) * 0.04 * swayScale);
     heroPos.addScaledVector(camRight, Math.cos(time * 1.1 + slot.bobPhase) * 0.03 * swayScale);
@@ -1681,6 +1689,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       return {
         visible: false,
         opacity: 0,
+        bottomRatio: 0.62,
         index: 0,
         total: slots.length,
         title: '',
@@ -1703,6 +1712,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     return {
       visible: opacity > 0.02,
       opacity,
+      bottomRatio: heroBottomScreenRatio,
       paused: Boolean((isTapPaused || isHoldPaused) && (state === 'showing' || state === 'entering')),
       index: heroIndex + 1,
       total: slots.length,

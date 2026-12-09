@@ -1620,12 +1620,10 @@ body.pure-mode #bgm-panel {
     font-size: 12px;
   }
   #photo-caption {
-    bottom: max(28px, calc(env(safe-area-inset-bottom) + 22px));
-    width: min(520px, calc(100vw - 24px));
+    top: 64%;
+    bottom: auto;
+    width: min(440px, calc(100vw - 24px));
     padding: 6px 14px 8px;
-  }
-  body:not(.pure-mode) #photo-caption {
-    bottom: max(84px, calc(env(safe-area-inset-bottom) + 78px));
   }
   #code-waterfall {
     display: none;
@@ -1646,7 +1644,7 @@ body.pure-mode #bgm-panel {
     left: 50%;
     right: auto;
     top: auto;
-    bottom: max(112px, calc(env(safe-area-inset-bottom) + 106px));
+    bottom: max(54px, calc(env(safe-area-inset-bottom) + 46px));
     transform: translateX(-50%);
     width: min(92vw, 430px);
     padding: 6px 16px;
@@ -1660,7 +1658,7 @@ body.pure-mode #bgm-panel {
   }
 
   body:not(.pure-mode) #lyrics-overlay {
-    bottom: max(168px, calc(env(safe-area-inset-bottom) + 162px));
+    bottom: max(84px, calc(env(safe-area-inset-bottom) + 78px));
   }
 
   .lyrics-viewport {

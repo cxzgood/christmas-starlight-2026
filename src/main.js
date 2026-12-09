@@ -1450,6 +1450,7 @@ const photoCaptionDateEl = document.getElementById('photo-caption-date');
 const photoCaptionPauseEl = document.getElementById('photo-caption-pause');
 const photoCaptionTextEl = document.getElementById('photo-caption-text');
 let lastCaptionSig = '';
+let lastCaptionTop = '';
 
 function lerpActiveTheme(dt) {
   const target = THEMES[targetThemeId];
@@ -1734,6 +1735,24 @@ function animate() {
         photoCaptionEl.style.setProperty('--photo-accent', `rgba(${cr}, ${cg}, ${cb}, 0.65)`);
         photoCaptionEl.style.setProperty('--photo-accent-border', `rgba(${cr}, ${cg}, ${cb}, 0.36)`);
         photoCaptionEl.style.setProperty('--photo-accent-glow', `rgba(${cr}, ${cg}, ${cb}, 0.24)`);
+      }
+      if (window.innerWidth <= 900) {
+        const bottomPx = (cap.bottomRatio || 0.62) * window.innerHeight;
+        const maxTop =
+          window.innerHeight - (document.body.classList.contains('pure-mode') ? 168 : 196);
+        const topPx = Math.round(
+          Math.min(maxTop, Math.max(window.innerHeight * 0.48, bottomPx + 14))
+        );
+        const nextTop = `${topPx}px`;
+        if (lastCaptionTop !== nextTop) {
+          lastCaptionTop = nextTop;
+          photoCaptionEl.style.top = nextTop;
+          photoCaptionEl.style.bottom = 'auto';
+        }
+      } else if (lastCaptionTop !== '') {
+        lastCaptionTop = '';
+        photoCaptionEl.style.top = '';
+        photoCaptionEl.style.bottom = '';
       }
       photoCaptionPauseEl?.classList.toggle('hidden', !cap.paused);
       photoCaptionEl.classList.toggle('is-paused', Boolean(cap.paused));
