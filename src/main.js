@@ -272,8 +272,9 @@ let ringWave = -1.0;
 let autoShowcase = true;
 let experienceStarted = false;
 let finaleShownOnce = false;
+let firstLyricScatterDone = false;
 let finaleTimerId = null;
-let introPhase = 'intro'; // 'intro' | 'tree-showcase' | 'photo-show' | 'finale-letter'
+let introPhase = 'intro'; // 'intro' | 'tree-showcase' | 'photo-show' | 'finale-tree'
 let showcaseElapsed = 0;
 let showcaseDuration = 5.0;
 let colorStep1Done = false;
@@ -306,10 +307,12 @@ function replayIntro() {
     finaleTimerId = null;
   }
   finaleShownOnce = false;
+  firstLyricScatterDone = false;
   document.getElementById('finale-modal')?.classList.add('hidden');
   introTime = 0;
   introPhase = 'intro';
   showcaseElapsed = 0;
+  firstLyricScatterDone = false;
   showcaseDuration = 5.0;
   colorStep1Done = false;
   colorStep2Done = false;
@@ -1111,6 +1114,7 @@ finaleModal?.addEventListener('click', (e) => {
 document.getElementById('btn-finale-rewatch')?.addEventListener('click', () => {
   finaleModal?.classList.add('hidden');
   if (introTime < 7.6) introTime = 7.6;
+  introPhase = 'photo-show';
   if (!scattered) {
     toggleScatter();
   } else {
@@ -1121,11 +1125,7 @@ document.getElementById('btn-finale-rewatch')?.addEventListener('click', () => {
 document.getElementById('btn-finale-tree')?.addEventListener('click', () => {
   finaleModal?.classList.add('hidden');
   scattered = false;
-  introPhase = 'tree-showcase';
-  showcaseElapsed = 0;
-  showcaseDuration = 12.0;
-  colorStep1Done = false;
-  colorStep2Done = false;
+  introPhase = 'finale-tree';
   document.getElementById('btn-scatter')?.classList.remove('active');
 });
 
@@ -1180,6 +1180,7 @@ function unsealGiftExperience() {
   introTime = 0;
   introPhase = 'intro';
   showcaseElapsed = 0;
+  firstLyricScatterDone = false;
 
   musicBox.play();
   enterImmersiveFullscreen();
@@ -1561,11 +1562,15 @@ function animate() {
       ringWave = 0.0;
     }
     const shouldScatterForLyric =
-      lyricState.supported && playback.playing && playback.currentTime >= 10.05;
+      !firstLyricScatterDone &&
+      lyricState.supported &&
+      playback.playing &&
+      playback.currentTime >= 10.05;
     if (
       shouldScatterForLyric ||
       ((!lyricState.supported || !playback.playing) && showcaseElapsed >= showcaseDuration)
     ) {
+      firstLyricScatterDone = true;
       introPhase = 'photo-show';
       scattered = true;
       photoGallery.resetCycle();
@@ -1592,22 +1597,30 @@ function animate() {
       musicBox.triggerChime('scatter');
       fireworks.launchFinaleSalvo(activeTheme);
       btnMiniLetter?.classList.add('unlocked');
+      introPhase = 'finale-tree';
 
       if (!finaleShownOnce) {
         finaleShownOnce = true;
-        introPhase = 'finale-letter';
         if (finaleTimerId) clearTimeout(finaleTimerId);
         finaleTimerId = setTimeout(() => {
           finaleTimerId = null;
-          openFinaleModal();
-        }, 1700);
-      } else {
-        introPhase = 'tree-showcase';
-        showcaseElapsed = 0;
-        showcaseDuration = 6.5;
-        colorStep1Done = false;
-        colorStep2Done = false;
+          if (introPhase === 'finale-tree') {
+            openFinaleModal();
+          }
+        }, 2200);
       }
+    }
+  } else if (autoShowcase && introPhase === 'finale-tree') {
+    autoThemeTimer += dt;
+    autoAuroraTimer += dt;
+    if (autoThemeTimer >= 9.0) {
+      autoThemeTimer = 0;
+      const curIdx = THEME_ORDER.indexOf(targetThemeId);
+      setTheme(THEME_ORDER[(curIdx + 1) % THEME_ORDER.length], { silent: true });
+    }
+    if (autoAuroraTimer >= 11.0) {
+      autoAuroraTimer = 0;
+      cycleAuroraStyle({ silent: true });
     }
   }
 

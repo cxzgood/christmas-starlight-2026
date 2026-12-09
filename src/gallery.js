@@ -910,6 +910,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
   let activeRetractDur = RETRACT_DUR;
   let syncedLineIndex = -1;
   let lyricCycleEnded = false;
+  let photoCycleDone = false;
 
   let heroIndex = 0;
   let nextSequentialIdx = 0;
@@ -979,6 +980,9 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     clearTrail();
     heroIndex = 0;
     nextSequentialIdx = 0;
+    syncedLineIndex = -1;
+    lyricCycleEnded = false;
+    photoCycleDone = false;
     state = 'idle';
     stateTimer = 0;
     preferredRing = 0;
@@ -1272,6 +1276,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     nextSequentialIdx = 0;
     syncedLineIndex = -1;
     lyricCycleEnded = false;
+    photoCycleDone = false;
     activeEnterDur = ENTER_DUR;
     activeRetractDur = RETRACT_DUR;
     preferredRing = 0;
@@ -1328,9 +1333,11 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       if (syncInfo.songTime < 5.0) {
         syncedLineIndex = -1;
         lyricCycleEnded = false;
+        photoCycleDone = false;
       }
-      if (syncInfo.ended && !lyricCycleEnded) {
+      if (syncInfo.ended && !lyricCycleEnded && !photoCycleDone) {
         lyricCycleEnded = true;
+        photoCycleDone = true;
         completedCycleSignal = true;
       }
     }
@@ -1349,24 +1356,29 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     const pausedNow = (isTapPaused || isHoldPaused) && state === 'showing';
     pauseZoom += ((pausedNow ? 1 : 0) - pauseZoom) * Math.min(1, dt * 6.5);
 
-    if (isLyricSync && scatterMix > 0.48) {
+    if (isLyricSync && scatterMix > 0.48 && !photoCycleDone) {
       if (
         syncInfo.playing &&
         syncInfo.index >= 0 &&
         syncInfo.index !== syncedLineIndex &&
         !(isTapPaused || isHoldPaused)
       ) {
-        syncedLineIndex = syncInfo.index;
-        heroIndex = syncedLineIndex % slots.length;
-        prioritizeSlot(heroIndex);
-        nextSequentialIdx = (heroIndex + 1) % slots.length;
-        shownSet.add(heroIndex);
-        const slot = slots[heroIndex];
-        computeSlotWorldPos(slot, time, scatterMix, ringRadius);
-        slot.startPos.copy(slotPos);
-        slot.startQuat.copy(camera.quaternion);
-        state = 'entering';
-        stateTimer = 0;
+        if (nextSequentialIdx >= slots.length) {
+          photoCycleDone = true;
+          completedCycleSignal = true;
+        } else {
+          syncedLineIndex = syncInfo.index;
+          heroIndex = nextSequentialIdx;
+          nextSequentialIdx++;
+          prioritizeSlot(heroIndex);
+          shownSet.add(heroIndex);
+          const slot = slots[heroIndex];
+          computeSlotWorldPos(slot, time, scatterMix, ringRadius);
+          slot.startPos.copy(slotPos);
+          slot.startQuat.copy(camera.quaternion);
+          state = 'entering';
+          stateTimer = 0;
+        }
       }
     }
 
@@ -1415,8 +1427,17 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     } else if (state === 'retracting') {
       if (!freezeForPause) stateTimer += dt;
       if (stateTimer >= activeRetractDur) {
-        state = isLyricSync ? 'waiting-lyric' : 'docking';
-        stateTimer = 0;
+        if (isLyricSync) {
+          state = 'waiting-lyric';
+          stateTimer = 0;
+          if (nextSequentialIdx >= slots.length && !photoCycleDone) {
+            photoCycleDone = true;
+            completedCycleSignal = true;
+          }
+        } else {
+          state = 'docking';
+          stateTimer = 0;
+        }
       }
     } else if (state === 'docking') {
       if (!freezeForPause) stateTimer += dt;
