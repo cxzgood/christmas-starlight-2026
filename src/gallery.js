@@ -488,13 +488,13 @@ function createCardShaders(texture, cardW, cardH) {
         float angle = atan(p.y, p.x);
         float sweep = 0.65 + 0.35 * sin(angle * (2.0 + uChorus * 2.0) - uTime * (2.4 + uChorus * 1.4));
 
-        float alpha = clamp(border * (0.68 + uChorus * 0.24) + bracket, 0.0, 1.0) * uOpacity * (0.68 + uHighlight * 0.65 + uDrop * 0.5);
+        float alpha = clamp(border * (0.64 + uChorus * 0.14) + bracket, 0.0, 1.0) * uOpacity * (0.65 + uHighlight * 0.55 + uDrop * 0.25);
         if (alpha < 0.01) discard;
 
         vec3 baseCol = mix(uColorA, uColorB, sweep * 0.6 + uHighlight * 0.4);
-        vec3 chorusCol = mix(vec3(1.0, 0.85, 0.54), vec3(1.0, 0.48, 0.82), 0.5 + 0.5 * sin(angle * 3.0 - uTime * 2.8));
-        vec3 col = mix(baseCol, chorusCol, clamp(uChorus * 0.52 + uDrop * 0.5, 0.0, 0.88));
-        gl_FragColor = vec4(col * (1.05 + uHighlight * 0.95 + uChorus * 0.28 + uDrop * 0.6), alpha);
+        vec3 chorusCol = mix(vec3(1.0, 0.85, 0.54), vec3(1.0, 0.52, 0.82), 0.5 + 0.5 * sin(angle * 3.0 - uTime * 2.2));
+        vec3 col = mix(baseCol, chorusCol, clamp(uChorus * 0.36 + uDrop * 0.32, 0.0, 0.68));
+        gl_FragColor = vec4(col * (0.98 + uHighlight * 0.72 + uChorus * 0.14 + uDrop * 0.28), alpha);
       }
     `,
   });
@@ -579,14 +579,17 @@ function createOrbitalRing(tiltX, tiltZ, seedOffset, uniforms, dustCount = 600) 
       attribute vec2 aMeta;
       uniform float uOpacity;
       uniform float uTime;
+      uniform float uBeat;
+      uniform float uLyricPulse;
       uniform float uPixelRatio;
       varying float vAlpha;
       void main() {
-        float twinkle = 0.5 + 0.5 * sin(uTime * (2.5 + aMeta.x * 3.0) + aMeta.y);
-        vAlpha = uOpacity * twinkle;
+        float twinkle = 0.65 + 0.15 * sin(uTime * 1.4 + aMeta.y);
+        float rhythm = uBeat * (0.35 + 0.25 * aMeta.x) + uLyricPulse * 0.18;
+        vAlpha = uOpacity * (twinkle * 0.62 + rhythm);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((18.0 + 18.0 * aMeta.x) * uOpacity * uPixelRatio / max(1.0, -mv.z), 0.0, 11.0);
+        gl_PointSize = clamp((15.0 + 14.0 * aMeta.x) * (1.0 + uBeat * 0.28) * uOpacity * uPixelRatio / max(1.0, -mv.z), 0.0, 9.5);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -598,7 +601,7 @@ function createOrbitalRing(tiltX, tiltZ, seedOffset, uniforms, dustCount = 600) 
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
         float glow = pow(1.0 - d * 2.0, 2.0);
-        gl_FragColor = vec4(mix(uColorA, uColorB, 0.5) * 1.35, glow * vAlpha * 0.72);
+        gl_FragColor = vec4(mix(uColorA, uColorB, 0.5) * 1.05, glow * vAlpha * 0.62);
       }
     `,
   });
@@ -673,6 +676,8 @@ export function createPhotoGallery(scene, camera, opts = {}) {
   const ringSharedUniforms = {
     uOpacity: { value: 0 },
     uTime: { value: 0 },
+    uBeat: { value: 0 },
+    uLyricPulse: { value: 0 },
     uPixelRatio: { value: dpr },
     uColorA: { value: new THREE.Color('#d8eeff') },
     uColorB: { value: new THREE.Color('#ffffff') },
@@ -835,6 +840,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     uOpacity: { value: 0 },
     uEdgeX: { value: 0.72 },
     uBeat: { value: 0 },
+    uLyricPulse: { value: 0 },
     uPixelRatio: { value: dpr },
   };
   const hpMat = new THREE.ShaderMaterial({
@@ -849,26 +855,31 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       uniform float uOpacity;
       uniform float uEdgeX;
       uniform float uBeat;
+      uniform float uLyricPulse;
       uniform float uPixelRatio;
       varying float vAlpha;
       varying float vTint;
+      varying float vBeatGlow;
       void main() {
         vTint = aMeta.w;
         float side = aMeta.x;
-        float lifePhase = fract(aMeta.y + uTime * 0.34);
+        float lifePhase = fract(aMeta.y + uTime * 0.30);
         vec3 pos = position;
-        pos.x = side * (uEdgeX + sin(uTime * 2.2 + aMeta.z) * 0.11 + lifePhase * 0.14);
+        pos.x = side * (uEdgeX + sin(uTime * 1.8 + aMeta.z) * 0.09 + lifePhase * 0.12);
         pos.y += lifePhase * 0.72 - 0.18;
         float env = smoothstep(0.0, 0.18, lifePhase) * (1.0 - smoothstep(0.72, 1.0, lifePhase));
-        vAlpha = uOpacity * env * (0.56 + 0.32 * sin(uTime * 4.5 + aMeta.z));
+        float beatEnergy = clamp(uBeat * 0.78 + uLyricPulse * 0.45, 0.0, 1.0);
+        vBeatGlow = beatEnergy;
+        vAlpha = uOpacity * env * (0.28 + beatEnergy * 0.56 + 0.06 * sin(uTime * 1.4 + aMeta.z));
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((28.0 + 22.0 * aMeta.y) * (1.0 + uBeat * 0.35) * uPixelRatio / max(1.0, -mv.z), 0.0, 16.0) * step(0.01, vAlpha);
+        gl_PointSize = clamp((23.0 + 18.0 * aMeta.y) * (0.94 + beatEnergy * 0.36) * uPixelRatio / max(1.0, -mv.z), 0.0, 13.5) * step(0.01, vAlpha);
       }
     `,
     fragmentShader: /* glsl */ `
       varying float vAlpha;
       varying float vTint;
+      varying float vBeatGlow;
       void main() {
         if (vAlpha < 0.01) discard;
         vec2 p = (gl_PointCoord - 0.5) * 2.4;
@@ -881,7 +892,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
         vec3 sakura = vec3(1.0, 0.72, 0.88);
         vec3 gold = vec3(1.0, 0.86, 0.56);
         vec3 col = vTint < 0.55 ? mix(rose, sakura, vTint / 0.55) : mix(sakura, gold, (vTint - 0.55) / 0.45);
-        gl_FragColor = vec4(col * 1.4, mask * vAlpha);
+        gl_FragColor = vec4(col * (0.88 + vBeatGlow * 0.42), mask * vAlpha);
       }
     `,
   });
@@ -1301,7 +1312,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     clearTrail();
   }
 
-  function update(dt, time, scatterMix, theme, audioBass = 0, audioBeat = 0, syncInfo = null, chorusMix = 0, preChargeMix = 0, chorusDrop = 0) {
+  function update(dt, time, scatterMix, theme, audioBass = 0, audioBeat = 0, syncInfo = null, chorusMix = 0, preChargeMix = 0, chorusDrop = 0, lyricPulse = 0) {
     for (let i = 0; i < TRAIL_LEN; i++) {
       if (trailLife[i] > 0) {
         trailLife[i] = Math.max(0, trailLife[i] - dt * 1.25);
@@ -1324,8 +1335,10 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     const visible = scatterMix > 0.015;
     ring1Group.visible = visible;
     ring2Group.visible = visible;
-    ringSharedUniforms.uOpacity.value = Math.min(1.0, scatterMix * (1.0 + chorusDrop * 0.3));
+    ringSharedUniforms.uOpacity.value = Math.min(1.0, scatterMix * (0.84 + chorusDrop * 0.16));
     ringSharedUniforms.uTime.value = time;
+    ringSharedUniforms.uBeat.value = audioBeat;
+    ringSharedUniforms.uLyricPulse.value = lyricPulse;
 
     ring1Group.scale.setScalar(activeRadius);
     ring2Group.scale.setScalar(activeRadius);
@@ -1526,17 +1539,18 @@ export function createPhotoGallery(scene, camera, opts = {}) {
         slot.orbGroup.visible = true;
 
         const pulse =
-          0.85 +
-          0.22 * Math.sin(time * 2.8 + slot.bobPhase) +
-          audioBass * 0.32 +
-          audioBeat * 0.22 +
-          chorusMix * 0.14 +
-          chorusDrop * 0.45;
+          0.78 +
+          0.12 * Math.sin(time * 1.5 + slot.bobPhase) +
+          audioBass * 0.24 +
+          audioBeat * 0.34 +
+          lyricPulse * 0.16 +
+          chorusMix * 0.08 +
+          chorusDrop * 0.24;
         slot.orbGroup.scale.setScalar(scatterMix * pulse);
         slot.diamondMesh.rotation.y = time * 1.4 + slot.bobPhase;
         slot.diamondMesh.rotation.x = time * 0.9 + slot.bobPhase;
-        slot.diamondMat.opacity = scatterMix * 0.92;
-        slot.orbSpriteMat.opacity = scatterMix * 0.88;
+        slot.diamondMat.opacity = scatterMix * (0.72 + audioBeat * 0.22);
+        slot.orbSpriteMat.opacity = scatterMix * (0.64 + audioBeat * 0.28 + lyricPulse * 0.10);
       } else {
         computeHeroTarget(slot, time, state === 'showing' ? 1.0 - pauseZoom * 0.65 : 1.0);
 
@@ -1691,7 +1705,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       }
     }
 
-    // Chorus Side "比心" Flanking Holographic Gestures & Floating 3D Heart Particles
+    // Chorus Side "比心" Flanking Holographic Gestures & Floating 3D Heart Particles synced to Beat & Lyrics
     const showHearts =
       chorusMix > 0.01 &&
       heroFocus > 0.05 &&
@@ -1703,25 +1717,27 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       const heartOp = THREE.MathUtils.clamp(chorusMix, 0, 1) * heroFocus * scatterMix;
       const edgeX = activeSlot.cardW * 0.5 + (isPortrait ? 0.13 : 0.30);
       const mobileMul = isPortrait ? 0.78 : 1.0;
-      const pulseScale = (1.0 + audioBeat * 0.16 + Math.sin(time * 4.2) * 0.05) * mobileMul;
+      const beatEnergy = THREE.MathUtils.clamp(audioBeat * 0.82 + lyricPulse * 0.46, 0, 1);
+      const pulseScale = (0.92 + beatEnergy * 0.24) * mobileMul;
 
       chorusHeartGroup.position.copy(heroPos);
       chorusHeartGroup.quaternion.copy(heroQuat);
 
-      rightHeartMesh.position.set(edgeX, activeSlot.cardH * 0.18 + Math.sin(time * 2.1) * 0.03, 0.04);
-      rightHeartMesh.rotation.z = -0.07 + Math.sin(time * 1.9) * 0.05;
+      rightHeartMesh.position.set(edgeX, activeSlot.cardH * 0.18 + Math.sin(time * 1.8) * 0.025, 0.04);
+      rightHeartMesh.rotation.z = -0.07 + Math.sin(time * 1.5) * 0.04;
       rightHeartMesh.scale.setScalar(pulseScale);
-      rightHeartMat.opacity = heartOp * 0.96;
+      rightHeartMat.opacity = heartOp * (0.48 + beatEnergy * 0.44);
 
-      leftHeartMesh.position.set(-edgeX, -activeSlot.cardH * 0.15 + Math.cos(time * 2.0) * 0.03, 0.04);
-      leftHeartMesh.rotation.z = 0.07 - Math.sin(time * 1.8) * 0.05;
+      leftHeartMesh.position.set(-edgeX, -activeSlot.cardH * 0.15 + Math.cos(time * 1.7) * 0.025, 0.04);
+      leftHeartMesh.rotation.z = 0.07 - Math.sin(time * 1.4) * 0.04;
       leftHeartMesh.scale.setScalar(pulseScale * 0.94);
-      leftHeartMat.opacity = heartOp * 0.90;
+      leftHeartMat.opacity = heartOp * (0.44 + beatEnergy * 0.44);
 
       heartParticlesUniforms.uTime.value = time;
       heartParticlesUniforms.uOpacity.value = heartOp;
       heartParticlesUniforms.uEdgeX.value = activeSlot.cardW * 0.5 + (isPortrait ? 0.07 : 0.14);
       heartParticlesUniforms.uBeat.value = audioBeat;
+      heartParticlesUniforms.uLyricPulse.value = lyricPulse;
     }
 
     trailPosAttr.needsUpdate = true;

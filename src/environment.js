@@ -72,6 +72,9 @@ export function createEnvironment(scene, opts = {}) {
 
   const starUniforms = {
     uTime: { value: 0 },
+    uBeat: { value: 0 },
+    uLyricPulse: { value: 0 },
+    uChorus: { value: 0 },
     uPixelRatio: { value: dpr },
   };
   const starMat = new THREE.ShaderMaterial({
@@ -82,16 +85,22 @@ export function createEnvironment(scene, opts = {}) {
     vertexShader: /* glsl */ `
       attribute vec3 aMeta;
       uniform float uTime;
+      uniform float uBeat;
+      uniform float uLyricPulse;
+      uniform float uChorus;
       uniform float uPixelRatio;
       varying float vAlpha;
       varying float vTint;
       void main() {
         vTint = aMeta.z;
-        float twinkle = 0.55 + 0.45 * sin(uTime * (1.2 + aMeta.x * 1.4) + aMeta.y);
-        vAlpha = twinkle * (0.45 + 0.55 * aMeta.x / 2.5);
+        float restTwinkle = 0.42 + 0.24 * sin(uTime * (0.9 + aMeta.x * 0.95) + aMeta.y);
+        float pulseMod = uBeat * (0.34 + 0.28 * fract(aMeta.y * 0.37))
+          + uLyricPulse * (0.18 + 0.14 * fract(aMeta.z * 0.71));
+        float chorusLift = 1.0 + clamp(uChorus, 0.0, 1.1) * 0.16;
+        vAlpha = clamp((restTwinkle + pulseMod) * (0.42 + 0.50 * aMeta.x / 2.5) * chorusLift, 0.0, 0.95);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(aMeta.x * 110.0 * uPixelRatio / max(1.0, -mv.z), 1.0, 5.5);
+        gl_PointSize = clamp(aMeta.x * (92.0 + uBeat * 28.0 + uLyricPulse * 14.0) * uPixelRatio / max(1.0, -mv.z), 1.0, 4.9);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -104,7 +113,7 @@ export function createEnvironment(scene, opts = {}) {
         vec3 warm = vec3(1.0, 0.93, 0.78);
         vec3 cool = vec3(0.75, 0.88, 1.0);
         vec3 col = mix(cool, warm, vTint);
-        gl_FragColor = vec4(col * 1.25, falloff * vAlpha);
+        gl_FragColor = vec4(col * 1.05, falloff * vAlpha);
       }
     `,
   });
@@ -212,9 +221,9 @@ export function createEnvironment(scene, opts = {}) {
           + stormCol * uStormWeight * 1.15;
         float wSum = max(0.001, uWeights0.x + uWeights0.y * 0.25 + uWeights0.z + uWeights0.w * 0.2 + uStormWeight);
         totalCol /= wSum;
-        totalCol = mix(totalCol, vec3(1.0, 0.62, 0.82), clamp(uChorus, 0.0, 1.25) * 0.22);
+        totalCol = mix(totalCol, vec3(1.0, 0.68, 0.85), clamp(uChorus, 0.0, 1.0) * 0.14);
 
-        float alpha = arcWeight * vFade * hFade * (0.28 + uAudio * 0.16) * (1.0 + uChorus * 0.75);
+        float alpha = arcWeight * vFade * hFade * (0.26 + uAudio * 0.12) * (1.0 + clamp(uChorus, 0.0, 1.1) * 0.18);
         gl_FragColor = vec4(totalCol, alpha);
       }
     `,
@@ -357,8 +366,8 @@ export function createEnvironment(scene, opts = {}) {
         }
 
         if (totalAlpha < 0.005) discard;
-        totalCol = mix(totalCol, vec3(1.0, 0.62, 0.82), clamp(uChorus, 0.0, 1.25) * 0.22);
-        gl_FragColor = vec4(totalCol, totalAlpha * horizonFade * (0.9 + uAudio * 0.25) * (1.0 + uChorus * 0.75));
+        totalCol = mix(totalCol, vec3(1.0, 0.68, 0.85), clamp(uChorus, 0.0, 1.0) * 0.14);
+        gl_FragColor = vec4(totalCol, totalAlpha * horizonFade * (0.86 + uAudio * 0.16) * (1.0 + clamp(uChorus, 0.0, 1.1) * 0.18));
       }
     `,
   });
@@ -517,13 +526,13 @@ export function createEnvironment(scene, opts = {}) {
           float angIce = atan(vPos.z, vPos.x);
           float chorusBand = exp(-abs(d - (6.5 + sin(angIce * 3.0 + uTime * 1.4) * 1.8)) * 0.28);
           vec3 chorusIceCol = mix(vec3(1.0, 0.82, 0.48), vec3(1.0, 0.44, 0.78), 0.5 + 0.5 * sin(uTime * 1.6 + d * 0.25));
-          col += chorusIceCol * chorusBand * clamp(uChorus, 0.0, 1.25) * 0.22;
+          col += chorusIceCol * chorusBand * clamp(uChorus, 0.0, 1.1) * 0.06;
         }
         if (uChorusDrop > 0.01) {
           float dropProg = 1.0 - clamp(uChorusDrop, 0.0, 1.0);
           float dropIceR = dropProg * 34.0;
-          float iceWave = exp(-pow((d - dropIceR) / 1.85, 2.0)) * smoothstep(0.0, 0.12, uChorusDrop) * pow(max(0.0001, clamp(uChorusDrop, 0.0, 1.0)), 0.75);
-          col += mix(vec3(1.0, 0.90, 0.62), vec3(1.0, 0.50, 0.82), 0.4) * iceWave * 0.62;
+          float iceWave = exp(-pow((d - dropIceR) / 1.45, 2.0)) * smoothstep(0.0, 0.12, uChorusDrop) * pow(max(0.0001, clamp(uChorusDrop, 0.0, 1.0)), 0.75);
+          col += mix(vec3(1.0, 0.90, 0.62), vec3(1.0, 0.50, 0.82), 0.4) * iceWave * 0.14;
         }
         float alpha = max(1.0 - smoothstep(12.0, 46.0, d), clamp(rippleEnergy, 0.0, 0.92));
         gl_FragColor = vec4(col, alpha);
@@ -577,6 +586,8 @@ export function createEnvironment(scene, opts = {}) {
     uExpand: { value: 0 }, // 0 = single inner energy ring (Act 1), 1 = full 5 concentric spiral rings
     uWave: { value: -1.0 },
     uAudio: { value: 0 },
+    uBeat: { value: 0 },
+    uLyricPulse: { value: 0 },
     uChorus: { value: 0 },
     uDrop: { value: 0 },
     uPixelRatio: { value: dpr },
@@ -596,6 +607,8 @@ export function createEnvironment(scene, opts = {}) {
       uniform float uExpand;
       uniform float uWave;
       uniform float uAudio;
+      uniform float uBeat;
+      uniform float uLyricPulse;
       uniform float uChorus;
       uniform float uDrop;
       uniform float uPixelRatio;
@@ -617,7 +630,7 @@ export function createEnvironment(scene, opts = {}) {
         float vis = max(innerRing * uReveal, outerReveal * uReveal);
 
         // Rotate smoothly (accelerates with Chorus shimmer)
-        float rot = uTime * (0.14 + clamp(uChorus, 0.0, 1.2) * 0.12 - radNorm * 0.06);
+        float rot = uTime * (0.14 + clamp(uChorus, 0.0, 1.1) * 0.06 - radNorm * 0.06);
         float cr = cos(rot);
         float sr = sin(rot);
         vec3 pos = vec3(
@@ -629,16 +642,17 @@ export function createEnvironment(scene, opts = {}) {
         // Subtle wave ripple from tree base click, Chorus sonic swell & Drop ring surge
         float ripple = (1.0 - smoothstep(0.0, 0.18, abs(radNorm - uWave))) * step(0.0, uWave) * (1.0 - step(1.2, uWave));
         float dropSweep = exp(-pow((radNorm - (1.0 - clamp(uDrop, 0.0, 1.0)) * 1.15) / 0.14, 2.0)) * smoothstep(0.0, 0.12, uDrop);
-        pos.y += ripple * 0.16 + sin(uTime * 1.6 + radNorm * 8.0) * 0.015 + sin(radNorm * 16.0 - uTime * 3.8) * 0.26 * uChorus + dropSweep * 0.45;
+        pos.y += ripple * 0.16 + sin(uTime * 1.6 + radNorm * 8.0) * 0.015 + sin(radNorm * 16.0 - uTime * 3.8) * 0.12 * clamp(uChorus, 0.0, 1.1) + dropSweep * 0.28;
 
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mv;
 
-        float twinkle = 0.65 + 0.35 * sin(uTime * 2.5 + rand * 6.2831);
-        vAlpha = vis * (0.35 + 0.65 * isBright) * twinkle * (1.0 + ripple * 0.9 + uAudio * 0.35 + dropSweep * 1.4) * (1.0 + uChorus * 0.65);
+        float twinkle = 0.56 + 0.24 * sin(uTime * 1.4 + rand * 6.2831);
+        float beatFl = 1.0 + uBeat * 0.42 + uLyricPulse * 0.22;
+        vAlpha = vis * (0.28 + 0.56 * isBright) * twinkle * beatFl * (1.0 + ripple * 0.75 + uAudio * 0.22 + dropSweep * 0.85) * (1.0 + clamp(uChorus, 0.0, 1.1) * 0.18);
 
-        float sz = mix(15.0, 30.0, isBright) * (0.65 + 0.55 * rand) * (1.0 + ripple * 0.8 + uChorus * 0.3 + dropSweep * 0.9);
-        gl_PointSize = clamp(sz * uPixelRatio * vis / max(1.0, -mv.z), 0.0, 14.0);
+        float sz = mix(12.0, 24.0, isBright) * (0.65 + 0.50 * rand) * (1.0 + ripple * 0.65 + uBeat * 0.18 + clamp(uChorus, 0.0, 1.1) * 0.12 + dropSweep * 0.55);
+        gl_PointSize = clamp(sz * uPixelRatio * vis / max(1.0, -mv.z), 0.0, 10.5);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -653,7 +667,7 @@ export function createEnvironment(scene, opts = {}) {
         if (d > 0.5) discard;
         float glow = pow(1.0 - d * 2.0, 2.0);
         vec3 col = mix(uRingColor, uAccentColor, (1.0 - smoothstep(0.02, 0.3, vRadNorm)) * 0.65);
-        gl_FragColor = vec4(col * (0.75 + 0.3 * vBright), glow * vAlpha * 0.48);
+        gl_FragColor = vec4(col * (0.68 + 0.24 * vBright), glow * vAlpha * 0.40);
       }
     `,
   });
@@ -680,6 +694,7 @@ export function createEnvironment(scene, opts = {}) {
   const snowUniforms = {
     uTime: { value: 0 },
     uSnowIntensity: { value: 0.65 }, // 0 = off, 0.65 = gentle, 1.0 = heavy
+    uBeat: { value: 0 },
     uChorus: { value: 0 },
     uPixelRatio: { value: dpr },
   };
@@ -692,24 +707,25 @@ export function createEnvironment(scene, opts = {}) {
       attribute vec3 aMeta;
       uniform float uTime;
       uniform float uSnowIntensity;
+      uniform float uBeat;
       uniform float uChorus;
       uniform float uPixelRatio;
       varying float vAlpha;
       void main() {
-        float speed = aMeta.x * (0.65 + uSnowIntensity * 0.65 + uChorus * 0.35);
+        float speed = aMeta.x * (0.65 + uSnowIntensity * 0.65 + clamp(uChorus, 0.0, 1.1) * 0.22);
         float phase = aMeta.z;
         vec3 pos = position;
         pos.y = mod(pos.y - uTime * speed, 14.0) - 0.2;
-        float swirl = 0.65 + uChorus * 0.85;
+        float swirl = 0.65 + clamp(uChorus, 0.0, 1.1) * 0.45;
         pos.x += sin(uTime * 0.7 + phase) * swirl;
         pos.z += cos(uTime * 0.55 + phase * 1.3) * swirl;
 
         float fadeGround = smoothstep(-0.1, 1.0, pos.y) * (1.0 - smoothstep(11.5, 13.8, pos.y));
-        vAlpha = fadeGround * uSnowIntensity * (0.45 + 0.35 * sin(uTime + phase)) * (1.0 + uChorus * 0.35);
+        vAlpha = fadeGround * uSnowIntensity * (0.42 + 0.26 * sin(uTime + phase) + uBeat * 0.24) * (1.0 + clamp(uChorus, 0.0, 1.1) * 0.14);
 
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(aMeta.y * 24.0 * (1.0 + uChorus * 0.28) * uPixelRatio / max(1.0, -mv.z), 0.0, 11.0) * step(0.02, uSnowIntensity);
+        gl_PointSize = clamp(aMeta.y * 22.0 * (1.0 + clamp(uChorus, 0.0, 1.1) * 0.15 + uBeat * 0.12) * uPixelRatio / max(1.0, -mv.z), 0.0, 9.5) * step(0.02, uSnowIntensity);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -720,7 +736,7 @@ export function createEnvironment(scene, opts = {}) {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
         float soft = (1.0 - smoothstep(0.08, 0.5, d));
-        vec3 col = mix(vec3(0.88, 0.95, 1.0), vec3(1.0, 0.88, 0.72), clamp(uChorus, 0.0, 1.0) * 0.55);
+        vec3 col = mix(vec3(0.88, 0.95, 1.0), vec3(1.0, 0.88, 0.72), clamp(uChorus, 0.0, 1.0) * 0.35);
         gl_FragColor = vec4(col, soft * vAlpha);
       }
     `,
@@ -1028,7 +1044,7 @@ export function createEnvironment(scene, opts = {}) {
   giftsGroup.add(giftDustPoints);
 
   // 10. Chorus Rising Rose-Gold Bokeh Stardust
-  const CHORUS_DUST_COUNT = isMobile ? 420 : 1000;
+  const CHORUS_DUST_COUNT = isMobile ? 240 : 480;
   const cdPos = new Float32Array(CHORUS_DUST_COUNT * 3);
   const cdMeta = new Float32Array(CHORUS_DUST_COUNT * 4); // [speed, size, phase, tint]
   for (let i = 0; i < CHORUS_DUST_COUNT; i++) {
@@ -1047,6 +1063,8 @@ export function createEnvironment(scene, opts = {}) {
   cdGeo.setAttribute('aMeta', new THREE.BufferAttribute(cdMeta, 4));
   const chorusDustUniforms = {
     uTime: { value: 0 },
+    uBeat: { value: 0 },
+    uLyricPulse: { value: 0 },
     uChorus: { value: 0 },
     uDrop: { value: 0 },
     uPixelRatio: { value: dpr },
@@ -1059,6 +1077,8 @@ export function createEnvironment(scene, opts = {}) {
     vertexShader: /* glsl */ `
       attribute vec4 aMeta;
       uniform float uTime;
+      uniform float uBeat;
+      uniform float uLyricPulse;
       uniform float uChorus;
       uniform float uDrop;
       uniform float uPixelRatio;
@@ -1073,11 +1093,11 @@ export function createEnvironment(scene, opts = {}) {
         pos.x += sin(uTime * 0.9 + phase) * 0.55;
         pos.z += cos(uTime * 0.75 + phase * 1.2) * 0.55;
         float env = smoothstep(0.0, 1.4, pos.y) * (1.0 - smoothstep(10.5, 13.2, pos.y));
-        float twinkle = 0.55 + 0.45 * sin(uTime * 3.2 + phase);
-        vAlpha = clamp(uChorus + uDrop * 0.65, 0.0, 1.35) * env * twinkle * 0.75;
+        float twinkle = 0.44 + 0.22 * sin(uTime * 1.3 + phase) + uBeat * 0.38 + uLyricPulse * 0.22;
+        vAlpha = clamp(uChorus * 0.78 + uDrop * 0.42, 0.0, 0.92) * env * twinkle * 0.40;
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(aMeta.y * 36.0 * uPixelRatio * min(1.35, uChorus * 1.4 + uDrop * 0.75) / max(1.0, -mv.z), 0.0, 18.0);
+        gl_PointSize = clamp(aMeta.y * (22.0 + uBeat * 8.0) * uPixelRatio * min(1.0, uChorus * 1.1 + uDrop * 0.55) / max(1.0, -mv.z), 0.0, 10.5);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -1091,7 +1111,7 @@ export function createEnvironment(scene, opts = {}) {
         vec3 gold = vec3(1.0, 0.86, 0.56);
         vec3 rose = vec3(1.0, 0.52, 0.78);
         vec3 col = mix(gold, rose, vTint);
-        gl_FragColor = vec4(col * 1.4, glow * vAlpha);
+        gl_FragColor = vec4(col * 0.96, glow * vAlpha);
       }
     `,
   });
@@ -1148,10 +1168,10 @@ export function createEnvironment(scene, opts = {}) {
       varying float vRatio;
       void main() {
         vRatio = aMeta.x;
-        vAlpha = clamp(uChorus + uDrop * 0.75, 0.0, 1.3) * pow(aMeta.x, 1.45);
+        vAlpha = clamp(uChorus * 0.72 + uDrop * 0.45, 0.0, 0.92) * pow(aMeta.x, 1.5);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((16.0 + 48.0 * pow(aMeta.x, 2.2)) * min(1.4, uChorus * 1.4 + uDrop * 0.85) * uPixelRatio / max(1.0, -mv.z), 0.0, 20.0);
+        gl_PointSize = clamp((14.0 + 38.0 * pow(aMeta.x, 2.2)) * min(1.05, uChorus + uDrop * 0.65) * uPixelRatio / max(1.0, -mv.z), 0.0, 15.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -1163,7 +1183,7 @@ export function createEnvironment(scene, opts = {}) {
         if (d > 0.5) discard;
         float glow = pow(1.0 - d * 2.0, 2.0);
         vec3 col = mix(vec3(0.76, 0.9, 1.0), vec3(1.0, 0.92, 0.72), vRatio);
-        gl_FragColor = vec4(col * 1.5, glow * vAlpha);
+        gl_FragColor = vec4(col * 1.15, glow * vAlpha);
       }
     `,
   });
@@ -1206,9 +1226,9 @@ export function createEnvironment(scene, opts = {}) {
         float r1 = 0.04 + pow(max(0.0001, progress), 0.78) * 0.92;
         float r2 = max(0.0, r1 - 0.11);
 
-        float ring1 = exp(-pow((r - r1) / 0.032, 2.0));
-        float trail1 = smoothstep(r1 - 0.18, r1, r) * step(r, r1) * 0.42;
-        float ring2 = exp(-pow((r - r2) / 0.028, 2.0)) * step(0.02, r2);
+        float ring1 = exp(-pow((r - r1) / 0.018, 2.0));
+        float trail1 = smoothstep(r1 - 0.12, r1, r) * step(r, r1) * 0.14;
+        float ring2 = exp(-pow((r - r2) / 0.016, 2.0)) * step(0.02, r2);
 
         float rays = 0.60 + 0.40 * sin(ang * 16.0 - uTime * 4.4) * cos(ang * 6.0 + uTime * 2.5);
         float env = smoothstep(0.0, 0.08, progress) * pow(max(0.0001, clamp(uDrop, 0.0, 1.0)), 0.78) * (1.0 - smoothstep(0.86, 1.0, r));
@@ -1217,12 +1237,12 @@ export function createEnvironment(scene, opts = {}) {
         vec3 rose = vec3(1.0, 0.48, 0.80);
         vec3 diamond = vec3(0.86, 0.96, 1.0);
 
-        vec3 col1 = mix(gold, diamond, 0.42 * rays) * (ring1 * (1.28 + 0.55 * rays) + trail1);
-        vec3 col2 = rose * ring2 * 1.05;
+        vec3 col1 = mix(gold, diamond, 0.42 * rays) * (ring1 * (0.62 + 0.24 * rays) + trail1);
+        vec3 col2 = rose * ring2 * 0.48;
         vec3 finalCol = (col1 + col2) * env;
-        float alpha = clamp((ring1 * 1.0 + trail1 * 0.62 + ring2 * 0.75) * env, 0.0, 1.0);
+        float alpha = clamp((ring1 * 0.36 + trail1 * 0.22 + ring2 * 0.28) * env, 0.0, 0.38);
         if (alpha < 0.01) discard;
-        gl_FragColor = vec4(finalCol * 1.55, alpha);
+        gl_FragColor = vec4(finalCol * 0.48, alpha);
       }
     `,
   });
@@ -1276,10 +1296,10 @@ export function createEnvironment(scene, opts = {}) {
         vec3 rose = vec3(1.0, 0.48, 0.80);
         vec3 ice = vec3(0.74, 0.92, 1.0);
 
-        vec3 col = mix(gold, ice, 0.35) * (beamsMain + beamsSub) * rayFade * 1.25
-          + mix(gold, rose, 0.38) * portalRing * 1.15
-          + rose * echoHalo * 0.85;
-        float alpha = clamp(((beamsMain + beamsSub) * rayFade * 0.62 + portalRing * 0.72 + echoHalo * 0.55) * dropEnv, 0.0, 1.0);
+        vec3 col = mix(gold, ice, 0.35) * (beamsMain + beamsSub) * rayFade * 0.48
+          + mix(gold, rose, 0.38) * portalRing * 0.52
+          + rose * echoHalo * 0.42;
+        float alpha = clamp(((beamsMain + beamsSub) * rayFade * 0.16 + portalRing * 0.26 + echoHalo * 0.18) * dropEnv, 0.0, 0.44);
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(col * dropEnv, alpha);
       }
@@ -1294,7 +1314,7 @@ export function createEnvironment(scene, opts = {}) {
   return {
     spawnIceRipple,
     getFloorMesh: () => floorMesh,
-    update(time, { progress, ringExpand, ringWave, audio, bass = 0, scatter = 0, chorus = 0, chorusDrop = 0, snowIntensity, theme, auroraWeights = [1, 0, 0, 0, 0], starPos, starReflect = 0, cameraQuat = null }) {
+    update(time, { progress, ringExpand, ringWave, audio, bass = 0, beat = 0, lyricPulse = 0, scatter = 0, chorus = 0, chorusDrop = 0, snowIntensity, theme, auroraWeights = [1, 0, 0, 0, 0], starPos, starReflect = 0, cameraQuat = null }) {
       const dt = lastTime > 0 ? Math.min(0.05, Math.max(0.001, time - lastTime)) : 0.016;
       lastTime = time;
 
@@ -1331,9 +1351,12 @@ export function createEnvironment(scene, opts = {}) {
       }
 
       starUniforms.uTime.value = time;
+      starUniforms.uBeat.value = beat;
+      starUniforms.uLyricPulse.value = lyricPulse;
+      starUniforms.uChorus.value = chorus;
       auroraUniforms.uTime.value = time;
       auroraUniforms.uAudio.value = audio;
-      auroraUniforms.uChorus.value = chorus + chorusDrop * 0.85;
+      auroraUniforms.uChorus.value = chorus + chorusDrop * 0.35;
       auroraUniforms.uWeights0.value.set(
         auroraWeights[0],
         auroraWeights[1],
@@ -1364,18 +1387,23 @@ export function createEnvironment(scene, opts = {}) {
       ringUniforms.uExpand.value = ringExpand;
       ringUniforms.uWave.value = ringWave;
       ringUniforms.uAudio.value = audio;
-      ringUniforms.uChorus.value = chorus + chorusDrop * 0.85;
+      ringUniforms.uBeat.value = beat;
+      ringUniforms.uLyricPulse.value = lyricPulse;
+      ringUniforms.uChorus.value = chorus + chorusDrop * 0.32;
       ringUniforms.uDrop.value = chorusDrop;
       ringUniforms.uRingColor.value.copy(theme.groundRing);
       ringUniforms.uAccentColor.value.copy(theme.ribbonA);
 
       snowUniforms.uTime.value = time;
       snowUniforms.uSnowIntensity.value = snowIntensity;
+      snowUniforms.uBeat.value = beat;
       snowUniforms.uChorus.value = chorus;
 
       chorusDustPoints.visible = chorus > 0.01 || chorusDrop > 0.02;
       if (chorusDustPoints.visible) {
         chorusDustUniforms.uTime.value = time;
+        chorusDustUniforms.uBeat.value = beat;
+        chorusDustUniforms.uLyricPulse.value = lyricPulse;
         chorusDustUniforms.uChorus.value = chorus;
         chorusDustUniforms.uDrop.value = chorusDrop;
       }

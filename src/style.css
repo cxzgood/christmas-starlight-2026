@@ -1,4 +1,5 @@
 :root {
+  color-scheme: only dark;
   --glass-bg: rgba(9, 15, 30, 0.56);
   --glass-border: rgba(255, 255, 255, 0.14);
   --text-main: rgba(244, 248, 255, 0.94);
@@ -111,9 +112,9 @@ body {
   justify-content: center;
   padding: 20px;
   cursor: pointer;
-  background: radial-gradient(circle at 50% 42%, rgba(8, 17, 38, 0.44), rgba(2, 5, 14, 0.78));
-  backdrop-filter: blur(10px) saturate(125%);
-  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  background: radial-gradient(circle at 50% 42%, rgba(28, 72, 146, 0.14), rgba(6, 16, 40, 0.38));
+  backdrop-filter: blur(5px) saturate(135%);
+  -webkit-backdrop-filter: blur(5px) saturate(135%);
   transition: opacity 0.85s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.85s ease;
 }
 
@@ -133,15 +134,19 @@ body {
   padding: 58px 32px 34px;
   border-radius: 26px;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(255, 224, 152, 0.14), transparent 58%),
-    linear-gradient(165deg, rgba(11, 18, 38, 0.62), rgba(5, 9, 22, 0.76));
-  border: 1px solid rgba(255, 226, 158, 0.32);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+    radial-gradient(ellipse at 20% 8%, rgba(125, 224, 255, 0.24), transparent 52%),
+    radial-gradient(ellipse at 82% 14%, rgba(255, 214, 152, 0.20), transparent 48%),
+    radial-gradient(ellipse at 50% 100%, rgba(168, 156, 255, 0.16), transparent 55%),
+    linear-gradient(155deg, rgba(28, 64, 126, 0.38), rgba(14, 34, 78, 0.48) 54%, rgba(20, 42, 92, 0.42));
+  border: 1px solid rgba(214, 240, 255, 0.54);
+  backdrop-filter: blur(20px) saturate(165%) brightness(1.12);
+  -webkit-backdrop-filter: blur(20px) saturate(165%) brightness(1.12);
   box-shadow:
-    0 28px 80px rgba(0, 0, 0, 0.68),
-    0 0 60px rgba(255, 212, 128, 0.12),
-    inset 0 1px 0 rgba(255, 244, 210, 0.22);
+    0 22px 64px rgba(4, 14, 38, 0.44),
+    0 0 46px rgba(124, 214, 255, 0.22),
+    0 0 28px rgba(255, 224, 152, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(164, 222, 255, 0.24);
   text-align: center;
   overflow: hidden;
 }
@@ -150,8 +155,36 @@ body {
   position: absolute;
   inset: 10px;
   border-radius: 18px;
-  border: 1px solid rgba(255, 224, 152, 0.14);
+  border: 1px solid rgba(214, 240, 255, 0.26);
+  overflow: hidden;
   pointer-events: none;
+}
+
+.envelope-inner-frame::after,
+.finale-inner-frame::after {
+  content: "";
+  position: absolute;
+  inset: -40% -80%;
+  background: linear-gradient(
+    112deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.14) 48%,
+    rgba(182, 234, 255, 0.16) 52%,
+    transparent 62%
+  );
+  animation: crystalSheen 7.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes crystalSheen {
+  0%, 100% {
+    transform: translateX(-34%) translateY(-6%);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateX(34%) translateY(6%);
+    opacity: 0.85;
+  }
 }
 
 .envelope-filigree {
@@ -167,16 +200,19 @@ body {
   font-family: "JetBrains Mono", monospace;
   font-size: 10px;
   letter-spacing: 0.32em;
-  color: rgba(255, 224, 158, 0.78);
+  color: rgba(218, 242, 255, 0.92);
+  text-shadow: 0 0 12px rgba(138, 218, 255, 0.48);
   margin-bottom: 14px;
 }
 
 .intro-recipient {
   position: relative;
   font-family: "Noto Serif SC", "Cormorant Garamond", serif;
-  font-size: 15px;
+  font-size: 15.5px;
+  font-weight: 500;
   letter-spacing: 0.24em;
-  color: rgba(238, 246, 255, 0.94);
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(8, 20, 48, 0.45);
   margin-bottom: 8px;
 }
 
@@ -185,12 +221,12 @@ body {
   font-family: "Great Vibes", "Cormorant Garamond", Georgia, serif;
   font-weight: 400;
   font-size: clamp(2.8rem, 8.2vw, 3.85rem);
-  line-height: 1.12;
-  background: linear-gradient(180deg, #fffdf4 15%, #ffe6ad 88%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 3px 16px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 26px rgba(255, 218, 138, 0.34));
+  line-height: 1.14;
+  color: #fffcf2;
+  text-shadow:
+    0 2px 10px rgba(8, 22, 52, 0.42),
+    0 0 18px rgba(255, 232, 168, 0.72),
+    0 0 38px rgba(138, 220, 255, 0.42);
   margin-bottom: 12px;
 }
 
@@ -199,9 +235,10 @@ body {
   font-family: "Noto Serif SC", "PingFang SC", serif;
   font-size: 13px;
   line-height: 1.75;
-  letter-spacing: 0.05em;
-  color: rgba(220, 232, 252, 0.8);
-  max-width: 340px;
+  letter-spacing: 0.04em;
+  color: rgba(244, 250, 255, 0.94);
+  text-shadow: 0 1px 8px rgba(6, 16, 40, 0.45);
+  max-width: 376px;
   margin: 0 auto 24px;
 }
 
@@ -210,7 +247,7 @@ body {
   appearance: none;
   border: none;
   background: transparent;
-  color: #fff6e2;
+  color: #fffcf2;
   padding: 4px 12px;
   display: inline-flex;
   flex-direction: column;
@@ -230,50 +267,54 @@ body {
 
 .wax-seal-emblem {
   position: relative;
-  width: 66px;
-  height: 66px;
+  width: 68px;
+  height: 68px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 32% 28%, #e25d5d, #a4202e 58%, #5e0d17 100%);
-  border: 1.5px solid rgba(255, 228, 166, 0.78);
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 236, 240, 0.85) 0%, transparent 28%),
+    radial-gradient(circle at 34% 28%, #ff9eb2 0%, #f15272 38%, #c92649 74%, #911432 100%);
+  border: 1.5px solid rgba(255, 246, 218, 0.92);
   box-shadow:
-    inset 0 3px 8px rgba(255, 210, 190, 0.4),
-    inset 0 -4px 10px rgba(38, 4, 10, 0.65),
-    0 10px 26px rgba(0, 0, 0, 0.55),
-    0 0 24px rgba(218, 68, 82, 0.45);
+    inset 0 3px 10px rgba(255, 232, 238, 0.58),
+    inset 0 -4px 10px rgba(56, 6, 20, 0.45),
+    0 10px 26px rgba(6, 14, 38, 0.44),
+    0 0 26px rgba(255, 134, 168, 0.54),
+    0 0 42px rgba(255, 224, 152, 0.32);
   flex-shrink: 0;
   transition: box-shadow 0.28s ease;
 }
 
 .wax-seal-btn:hover .wax-seal-emblem {
   box-shadow:
-    inset 0 3px 8px rgba(255, 215, 195, 0.48),
-    inset 0 -4px 10px rgba(38, 4, 10, 0.65),
-    0 12px 32px rgba(0, 0, 0, 0.62),
-    0 0 34px rgba(255, 196, 118, 0.55);
+    inset 0 3px 12px rgba(255, 240, 245, 0.68),
+    inset 0 -4px 10px rgba(56, 6, 20, 0.45),
+    0 12px 32px rgba(6, 14, 38, 0.5),
+    0 0 34px rgba(255, 160, 188, 0.72),
+    0 0 48px rgba(255, 230, 166, 0.48);
 }
 
 .wax-seal-halo {
   position: absolute;
   inset: -7px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 222, 152, 0.48);
+  border: 1px solid rgba(226, 244, 255, 0.66);
   animation: sealPulse 2.4s ease-out infinite;
   pointer-events: none;
 }
 
 .wax-seal-halo.halo-outer {
   inset: -14px;
-  border-color: rgba(255, 222, 152, 0.26);
+  border-color: rgba(255, 230, 164, 0.44);
   animation-delay: 0.7s;
 }
 
 @keyframes sealPulse {
   0% {
     transform: scale(0.92);
-    opacity: 0.82;
+    opacity: 0.85;
   }
   70% {
     transform: scale(1.36);
@@ -288,10 +329,15 @@ body {
 .wax-seal-text {
   font-family: "Noto Serif SC", "PingFang SC", serif;
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: 0.14em;
-  color: rgba(255, 236, 192, 0.88);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  color: rgba(255, 248, 228, 0.96);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(168, 222, 255, 0.14);
+  border: 1px solid rgba(212, 240, 255, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 16px rgba(8, 22, 52, 0.28);
+  text-shadow: 0 1px 8px rgba(6, 16, 40, 0.45);
 }
 
 /* Floating Borderless Starlight Photo Subtitle */
@@ -970,9 +1016,9 @@ body.pure-mode.experience-started #visitor-bar {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at 50% 45%, rgba(8, 15, 34, 0.36), rgba(2, 5, 14, 0.68));
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
+  background: radial-gradient(circle at 50% 42%, rgba(28, 72, 146, 0.14), rgba(6, 16, 40, 0.40));
+  backdrop-filter: blur(5px) saturate(135%);
+  -webkit-backdrop-filter: blur(5px) saturate(135%);
   transition: opacity 0.45s ease;
 }
 
@@ -981,25 +1027,31 @@ body.pure-mode.experience-started #visitor-bar {
   pointer-events: none;
 }
 
-.finale-card {
+#finale-modal .finale-card {
   position: relative;
   width: min(470px, 100%);
   max-height: 84vh;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 34px 32px 26px;
   border-radius: 26px;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(255, 224, 152, 0.14), transparent 58%),
-    linear-gradient(165deg, rgba(11, 18, 38, 0.62), rgba(5, 9, 22, 0.78));
-  border: 1px solid rgba(255, 226, 158, 0.32);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+    radial-gradient(ellipse at 20% 8%, rgba(125, 224, 255, 0.24), transparent 52%),
+    radial-gradient(ellipse at 82% 14%, rgba(255, 214, 152, 0.20), transparent 48%),
+    radial-gradient(ellipse at 50% 100%, rgba(168, 156, 255, 0.16), transparent 55%),
+    linear-gradient(155deg, rgba(28, 64, 126, 0.40), rgba(14, 34, 78, 0.50) 54%, rgba(20, 42, 92, 0.44));
+  border: 1px solid rgba(214, 240, 255, 0.54);
+  backdrop-filter: blur(20px) saturate(165%) brightness(1.12);
+  -webkit-backdrop-filter: blur(20px) saturate(165%) brightness(1.12);
   box-shadow:
-    0 28px 80px rgba(0, 0, 0, 0.7),
-    0 0 56px rgba(255, 212, 128, 0.12),
-    inset 0 1px 0 rgba(255, 244, 210, 0.22);
+    0 22px 64px rgba(4, 14, 38, 0.44),
+    0 0 46px rgba(124, 214, 255, 0.22),
+    0 0 28px rgba(255, 224, 152, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(164, 222, 255, 0.24);
   transform: translateY(0) scale(1);
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  scrollbar-width: thin;
 }
 
 #finale-modal.hidden .finale-card {
@@ -1010,7 +1062,8 @@ body.pure-mode.experience-started #visitor-bar {
   position: absolute;
   inset: 10px;
   border-radius: 18px;
-  border: 1px solid rgba(255, 224, 152, 0.14);
+  border: 1px solid rgba(214, 240, 255, 0.26);
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -1031,9 +1084,9 @@ body.pure-mode.experience-started #visitor-bar {
   height: 28px;
   border-radius: 50%;
   appearance: none;
-  border: 1px solid rgba(255, 226, 162, 0.24);
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(242, 246, 255, 0.78);
+  border: 1px solid rgba(206, 238, 255, 0.48);
+  background: rgba(164, 222, 255, 0.16);
+  color: rgba(244, 250, 255, 0.92);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -1044,8 +1097,8 @@ body.pure-mode.experience-started #visitor-bar {
 }
 
 .finale-close:hover {
-  background: rgba(255, 224, 158, 0.16);
-  border-color: rgba(255, 228, 168, 0.52);
+  background: rgba(190, 234, 255, 0.32);
+  border-color: rgba(230, 248, 255, 0.78);
   color: #fff;
 }
 
@@ -1059,110 +1112,126 @@ body.pure-mode.experience-started #visitor-bar {
 }
 
 .finale-seal-dot {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 10px;
-  color: #ffe8ad;
-  background: radial-gradient(circle at 35% 30%, #d44d4d, #8a1824);
-  border: 1px solid rgba(255, 222, 152, 0.55);
+  color: #fff6dc;
+  background: radial-gradient(circle at 32% 28%, #ffb4c2, #ef5170 55%, #b82242 100%);
+  border: 1px solid rgba(255, 244, 210, 0.85);
+  box-shadow: 0 0 14px rgba(255, 134, 168, 0.56);
 }
 
 .finale-eyebrow {
   font-family: "JetBrains Mono", monospace;
   font-size: 10px;
   letter-spacing: 0.26em;
-  color: rgba(255, 224, 158, 0.74);
+  color: rgba(218, 242, 255, 0.92);
+  text-shadow: 0 0 12px rgba(138, 218, 255, 0.45);
 }
 
-.finale-script {
+#finale-modal .finale-script {
   position: relative;
   text-align: center;
   font-family: "Great Vibes", "Cormorant Garamond", Georgia, serif;
-  font-size: clamp(2.1rem, 6vw, 2.7rem);
-  line-height: 1.1;
-  background: linear-gradient(180deg, #fffdf4 15%, #ffe5a8 88%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 14px rgba(0, 0, 0, 0.5));
+  font-size: clamp(2.15rem, 6vw, 2.75rem);
+  line-height: 1.14;
+  color: #fffcf2;
+  text-shadow:
+    0 2px 10px rgba(8, 22, 52, 0.42),
+    0 0 18px rgba(255, 232, 168, 0.72),
+    0 0 38px rgba(138, 220, 255, 0.42);
   margin-bottom: 14px;
 }
 
-.finale-recipient {
+#finale-modal .finale-recipient {
   position: relative;
   font-family: "Noto Serif SC", "Cormorant Garamond", serif;
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: #fff7e2;
+  color: #ffffff;
+  text-shadow: 0 1px 10px rgba(8, 22, 52, 0.45);
   margin-bottom: 10px;
 }
 
 .finale-rule {
   height: 1px;
   margin: 10px 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 224, 158, 0.34), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(192, 234, 255, 0.48) 28%,
+    rgba(255, 232, 174, 0.62) 50%,
+    rgba(192, 234, 255, 0.48) 72%,
+    transparent
+  );
 }
 
-.finale-body {
+#finale-modal .finale-body {
   position: relative;
   font-family: "Noto Serif SC", "PingFang SC", serif;
   font-size: 14px;
   line-height: 1.95;
   letter-spacing: 0.04em;
-  color: rgba(238, 246, 255, 0.92);
+  color: rgba(244, 250, 255, 0.96);
+  text-shadow: 0 1px 8px rgba(6, 16, 40, 0.45);
   white-space: pre-line;
   padding: 4px 0;
 }
 
-.finale-signature {
+#finale-modal .finale-signature {
   position: relative;
   text-align: right;
   font-family: "Noto Serif SC", "Cormorant Garamond", serif;
   font-size: 13.5px;
   letter-spacing: 0.14em;
-  color: rgba(255, 226, 165, 0.9);
+  color: #ffe8ad;
+  text-shadow: 0 0 14px rgba(255, 222, 148, 0.45);
   margin: 6px 0 18px;
 }
 
-.finale-actions {
+#finale-modal .finale-actions {
   position: relative;
   justify-content: space-between;
   gap: 10px;
 }
 
-.finale-actions button {
+#finale-modal .finale-actions button {
   flex: 1;
   padding: 9px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(242, 248, 255, 0.92);
+  border: 1px solid rgba(206, 238, 255, 0.56);
+  background: linear-gradient(135deg, rgba(166, 222, 255, 0.22), rgba(126, 186, 255, 0.14));
+  color: #f6fbff;
   font-size: 13px;
   letter-spacing: 0.04em;
-  transition: background 0.22s ease, border-color 0.22s ease, transform 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 6px 18px rgba(42, 118, 210, 0.22);
+  transition: background 0.22s ease, border-color 0.22s ease, transform 0.2s ease, box-shadow 0.22s ease;
 }
 
-.finale-actions button:hover {
-  background: rgba(255, 255, 255, 0.14);
+#finale-modal .finale-actions button:hover {
+  background: linear-gradient(135deg, rgba(186, 232, 255, 0.34), rgba(146, 204, 255, 0.24));
+  border-color: rgba(230, 248, 255, 0.78);
   transform: translateY(-1px);
 }
 
-.finale-actions button.primary {
-  background: linear-gradient(135deg, rgba(255, 222, 148, 0.24), rgba(255, 200, 112, 0.12));
-  border-color: rgba(255, 228, 164, 0.56);
-  color: #fff6de;
-  font-weight: 500;
-  box-shadow: 0 0 22px rgba(255, 212, 128, 0.16);
+#finale-modal .finale-actions button.primary {
+  background: linear-gradient(135deg, rgba(255, 218, 128, 0.44), rgba(235, 166, 72, 0.36));
+  border: 1px solid rgba(255, 236, 178, 0.84);
+  color: #fffaf0;
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgba(42, 22, 2, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 6px 22px rgba(255, 210, 118, 0.34);
 }
 
-.finale-actions button.primary:hover {
-  background: linear-gradient(135deg, rgba(255, 226, 158, 0.34), rgba(255, 208, 122, 0.18));
-  border-color: rgba(255, 232, 174, 0.78);
+#finale-modal .finale-actions button.primary:hover {
+  background: linear-gradient(135deg, rgba(255, 226, 146, 0.56), rgba(242, 180, 92, 0.46));
+  border-color: rgba(255, 244, 210, 0.94);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.58), 0 8px 26px rgba(255, 218, 136, 0.46);
 }
 
 .modal-actions {

@@ -211,6 +211,8 @@ export function makeFir(cfg = TREE_CONFIG) {
     uScatter: { value: 0 },
     uWaveProgress: { value: -1.0 },
     uAudio: { value: 0 },
+    uBeat: { value: 0 },
+    uLyricPulse: { value: 0 },
     uChorus: { value: 0 },
     uPreCharge: { value: 0 },
     uChorusDrop: { value: 0 },
@@ -237,6 +239,8 @@ export function makeFir(cfg = TREE_CONFIG) {
       uniform float uScatter;
       uniform float uWaveProgress;
       uniform float uAudio;
+      uniform float uBeat;
+      uniform float uLyricPulse;
       uniform float uChorus;
       uniform float uPreCharge;
       uniform float uChorusDrop;
@@ -322,16 +326,18 @@ export function makeFir(cfg = TREE_CONFIG) {
         gl_Position = projectionMatrix * mvPosition;
 
         float isSparkle = step(0.88, aTraits.x);
-        float baseSize = mix(18.0, 30.0, isSparkle);
-        float sizeBoost = 1.0 + wave * 0.75 + uAudio * 0.22 + scatterEase * 0.3 + uChorus * 0.44 + dropWave * 1.25 + uPreCharge * 0.38 * scatterEase;
-        float ptSize = (baseSize * (0.72 + 0.56 * randB) * sizeBoost * uPixelRatio * reveal) / max(1.0, -mvPosition.z);
-        gl_PointSize = clamp(ptSize, 1.0, 18.0) * step(0.02, reveal);
+        float baseSize = mix(18.0, 27.0, isSparkle);
+        float sizeBoost = 1.0 + wave * 0.65 + uAudio * 0.12 + uBeat * 0.26 + uLyricPulse * 0.14 + scatterEase * 0.14 + uChorus * 0.10 + dropWave * 0.58 + uPreCharge * 0.22 * scatterEase;
+        float ptSize = (baseSize * (0.72 + 0.52 * randB) * sizeBoost * uPixelRatio * reveal) / max(1.0, -mvPosition.z);
+        gl_PointSize = clamp(ptSize, 1.0, 13.5) * step(0.02, reveal);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uScatter;
       uniform float uAudio;
+      uniform float uBeat;
+      uniform float uLyricPulse;
       uniform float uChorus;
       uniform float uPreCharge;
       uniform float uChorusDrop;
@@ -379,10 +385,11 @@ export function makeFir(cfg = TREE_CONFIG) {
           color = uBark * (0.75 + 0.5 * light);
           emissive = 0.45;
         } else if (mat > 0.88) {
-          // Twinkling crystalline frost / stardust tip
-          float twinkle = 0.55 + 0.45 * sin(uTime * (2.6 + randA * 3.5) + randB * 6.2831);
-          color = mix(uFrost, uGlowAccent, randB * 0.45);
-          emissive = 1.05 + twinkle * 0.65 + uAudio * 0.35;
+          // Twinkling crystalline frost / stardust tip synced to drum beat & lyric rhythm
+          float twinkle = 0.66 + 0.16 * sin(uTime * 1.15 + randB * 6.2831);
+          float rhythmPop = uBeat * (0.36 + 0.24 * randA) + uLyricPulse * 0.22;
+          color = mix(uFrost, uGlowAccent, randB * 0.4);
+          emissive = 0.82 + twinkle * 0.22 + rhythmPop + uAudio * 0.18;
         } else if (mat > 0.70) {
           // Frosted needle tips
           color = mix(uNeedleBright, uFrost, 0.52 + 0.3 * light);
@@ -408,35 +415,35 @@ export function makeFir(cfg = TREE_CONFIG) {
         color = mix(color, uGlowAccent * 1.4, vWave * 0.78);
         emissive += vWave * 0.9;
 
-        // Scatter nebula glow lift
-        color = mix(color, mix(color, uGlowAccent, 0.35), uScatter * 0.45);
-        emissive += uScatter * 0.18;
+        // Scatter nebula glow lift (restrained to avoid washout)
+        color = mix(color, mix(color, uGlowAccent, 0.3), uScatter * 0.32);
+        emissive += uScatter * 0.06 + (uBeat * 0.16 + uLyricPulse * 0.08) * uScatter;
 
-        // Chorus champagne-gold & rose-pink romantic spectacle
+        // Chorus champagne-gold & rose-pink subtle lift locked to drum beats
         if (uChorus > 0.01) {
           vec3 chorusHue = mix(
-            vec3(1.0, 0.84, 0.54),
-            vec3(1.0, 0.48, 0.78),
-            0.5 + 0.5 * sin(uTime * 1.2 + randA * 6.2831)
+            vec3(1.0, 0.84, 0.56),
+            vec3(1.0, 0.54, 0.80),
+            0.5 + 0.5 * sin(uTime * 0.8 + randA * 6.2831)
           );
-          color = mix(color, chorusHue, uChorus * 0.38 * (0.4 + 0.6 * uScatter));
-          emissive += uChorus * (0.28 + 0.22 * sin(uTime * 4.5 + randB * 6.2831));
+          color = mix(color, chorusHue, uChorus * 0.24 * (0.4 + 0.6 * uScatter));
+          emissive += uChorus * (0.06 + uBeat * 0.16 + uLyricPulse * 0.10);
         }
 
         // Pre-chorus golden-violet wind-up shimmer & supernova drop crest flash
         if (uPreCharge > 0.01) {
           vec3 chargeTint = mix(vec3(1.0, 0.86, 0.52), vec3(0.76, 0.68, 1.0), randB);
-          color = mix(color, chargeTint, uPreCharge * 0.48 * uScatter);
-          emissive += uPreCharge * 0.46 * uScatter;
+          color = mix(color, chargeTint, uPreCharge * 0.28 * uScatter);
+          emissive += uPreCharge * 0.24 * uScatter;
         }
         if (vDropWave > 0.01) {
-          vec3 dropTint = mix(vec3(1.0, 0.92, 0.64), vec3(1.0, 0.46, 0.84), clamp(randA * 0.85 + 0.15 * sin(uTime * 5.0), 0.0, 1.0));
-          color = mix(color, mix(dropTint, vec3(1.0), 0.42), clamp(vDropWave * 0.85, 0.0, 1.0));
-          emissive += vDropWave * 1.35;
+          vec3 dropTint = mix(vec3(1.0, 0.92, 0.64), vec3(1.0, 0.48, 0.84), clamp(randA * 0.85, 0.0, 1.0));
+          color = mix(color, mix(dropTint, vec3(1.0), 0.25), clamp(vDropWave * 0.62, 0.0, 1.0));
+          emissive += vDropWave * 0.68;
         }
 
         float alpha = mix(core, halo, uScatter * 0.45) * vReveal;
-        if (alpha < 0.22 && uScatter < 0.5) discard;
+        if (alpha < mix(0.22, 0.12, uScatter)) discard;
 
         gl_FragColor = vec4(color * emissive, alpha);
       }

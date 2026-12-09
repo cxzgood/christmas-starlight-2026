@@ -130,6 +130,15 @@ export function getActiveLyricIndex(playbackInfo) {
 
   const line = CHRISTMAS_LIST_LYRICS[idx];
   const nextLine = CHRISTMAS_LIST_LYRICS[idx + 1];
+  const lineDur = Math.max(1.2, line.end - line.time);
+  const rel = t - line.time;
+  let lyricBeat = 0;
+  if (rel >= 0 && t <= line.end + 0.15) {
+    const startHit = Math.exp(-rel * 5.5);
+    const wordCount = Math.max(3, Math.min(8, line.en.trim().split(/\s+/).length));
+    const cadence = Math.pow(Math.max(0, Math.sin((rel / lineDur) * wordCount * Math.PI)), 2.2) * 0.65;
+    lyricBeat = Math.min(1, Math.max(startHit, cadence));
+  }
 
   return {
     supported: true,
@@ -141,5 +150,6 @@ export function getActiveLyricIndex(playbackInfo) {
     lineEnd: line.end,
     nextLineStart: nextLine ? nextLine.time : line.end + 2.0,
     ended: t >= 196.4,
+    lyricBeat,
   };
 }

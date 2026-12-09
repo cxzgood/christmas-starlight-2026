@@ -330,6 +330,7 @@ function replayIntro() {
   }
   lastCueTime = -1;
   chorusMix = 0;
+  lyricPulseMix = 0;
   preChargeMix = 0;
   chorusDropImpulse = 0;
   clearChorusCueTimers();
@@ -763,6 +764,7 @@ let lastLyricPaused = false;
 let lastLyricSupported = true;
 let lastCueTime = -1;
 let chorusMix = 0;
+let lyricPulseMix = 0;
 let preChargeMix = 0;
 let chorusDropImpulse = 0;
 const chorusCueTimers = [];
@@ -1563,6 +1565,8 @@ function animate() {
   chorusMix += (chorusState.targetIntensity - chorusMix) * Math.min(1, dt * 2.4);
   preChargeMix += ((chorusState.preCharge || 0) - preChargeMix) * Math.min(1, dt * 6.5);
   chorusDropImpulse = Math.max(0, chorusDropImpulse - dt * 0.44);
+  const rawLyricBeat = lyricState.visible && playback.playing ? (lyricState.lyricBeat || 0) : 0;
+  lyricPulseMix += (rawLyricBeat - lyricPulseMix) * Math.min(1, dt * 12.0);
 
   const targetFov = 45 + Math.sin(chorusDropImpulse * Math.PI) * 5.0 - preChargeMix * 2.4;
   if (Math.abs(camera.fov - targetFov) > 0.01) {
@@ -1743,7 +1747,9 @@ function animate() {
   fir.uniforms.uProgress.value = treeProgress;
   fir.uniforms.uScatter.value = scatterMix;
   fir.uniforms.uWaveProgress.value = waveProgress;
-  fir.uniforms.uAudio.value = Math.min(1.6, audioEnergy + audioBands.bass * 0.7 + audioBands.beat * 0.45);
+  fir.uniforms.uAudio.value = Math.min(1.4, audioEnergy + audioBands.bass * 0.55 + audioBands.beat * 0.35);
+  fir.uniforms.uBeat.value = audioBands.beat;
+  fir.uniforms.uLyricPulse.value = lyricPulseMix;
   fir.uniforms.uChorus.value = chorusMix;
   fir.uniforms.uPreCharge.value = preChargeMix;
   fir.uniforms.uChorusDrop.value = chorusDropImpulse;
@@ -1756,18 +1762,19 @@ function animate() {
   fir.uniforms.uGlowAccent.value.copy(renderTheme.ribbonA);
 
   bloomPass.strength = THREE.MathUtils.clamp(
-    0.42 +
-      audioBands.bass * 0.12 +
-      audioBands.beat * 0.18 +
-      chorusMix * 0.08 +
-      chorusDropImpulse * 0.28 +
-      preChargeMix * 0.08 -
-      heroAtmo.focus * 0.06,
-    0.32,
-    0.96
+    0.27 +
+      audioBands.bass * 0.06 +
+      audioBands.beat * 0.09 +
+      lyricPulseMix * 0.03 +
+      chorusMix * 0.04 +
+      chorusDropImpulse * 0.05 +
+      preChargeMix * 0.02 -
+      heroAtmo.focus * 0.05,
+    0.24,
+    0.46
   );
   treeWarmLight.color.copy(renderTheme.ribbonA);
-  treeWarmLight.intensity = 1.1 + audioBands.energy * 0.72 + audioBands.bass * 1.25 + audioBands.beat * 0.75 + chorusDropImpulse * 0.9;
+  treeWarmLight.intensity = 0.88 + audioBands.energy * 0.35 + audioBands.bass * 0.45 + audioBands.beat * 0.35 + chorusDropImpulse * 0.18;
 
   // Update decorations (returns live shooting star position), environment, fireworks
   const starPos = decorations.update(elapsed, {
@@ -1782,6 +1789,7 @@ function animate() {
     audio: audioEnergy,
     bass: audioBands.bass,
     beat: audioBands.beat,
+    lyricPulse: lyricPulseMix,
     chorus: chorusMix,
     chorusDrop: chorusDropImpulse,
     theme: renderTheme,
@@ -1793,6 +1801,8 @@ function animate() {
     ringWave,
     audio: audioEnergy,
     bass: audioBands.bass,
+    beat: audioBands.beat,
+    lyricPulse: lyricPulseMix,
     scatter: scatterMix,
     chorus: chorusMix,
     chorusDrop: chorusDropImpulse,
@@ -1833,7 +1843,8 @@ function animate() {
     lyricState,
     chorusMix,
     preChargeMix,
-    chorusDropImpulse
+    chorusDropImpulse,
+    lyricPulseMix
   );
 
   const cap = photoGallery.getHeroCaptionState(scatterMix);

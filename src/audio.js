@@ -5,6 +5,8 @@
  * - Includes the built-in polyphonic Crystal Music Box medley with stereo reverb.
  */
 
+import { sampleChristmasListBands } from './beatmap.js';
+
 const MIDI = {
   G3: 55, A3: 57, B3: 59,
   C4: 60, D4: 62, E4: 64, F4: 65, Fs4: 66, G4: 67, A4: 69, B4: 71,
@@ -93,6 +95,7 @@ export function createMusicBox() {
   let synthBassBoost = 0;
   let beatCooldown = 0;
   let pulseBoost = 0;
+  let lastBeatPeak = -99;
   const listeners = new Set();
 
   function notify() {
@@ -464,6 +467,8 @@ export function createMusicBox() {
       let rawBass = 0;
       let rawMid = 0;
       let rawAll = 0;
+      let realPeakPulse = 0;
+      let realBeatTriggered = false;
       const activeTrack = tracks[currentIndex] || BUILTIN_TRACK;
       if (analyser && playing && freqData && activeTrack.type === 'synth') {
         analyser.getByteFrequencyData(freqData);
@@ -480,41 +485,49 @@ export function createMusicBox() {
         for (let i = 0; i < allBins; i++) rawAll += freqData[i];
         rawAll = rawAll / (allBins * 255);
       } else if (playing && activeTrack.type === 'audio') {
-        // Tempo-synced synthetic energy for direct native HTML5 audio playback across all devices
         const songT = audioEl.currentTime || 0;
         const isChristmasList =
           (activeTrack.src || '').toLowerCase().includes('christmas-list') ||
           /christmas\s+list/i.test(activeTrack.title || '');
-        const bpm = isChristmasList ? 88 : 96;
-        const beatPhase = (songT * bpm) / 60;
-        const frac = beatPhase - Math.floor(beatPhase);
-        const inChorus =
-          isChristmasList &&
-          ((songT >= 43.8 && songT <= 73.2) || (songT >= 107.1 && songT <= 166.5));
-        const chorusMul = inChorus ? 1.4 : 1.0;
-        rawBass = Math.min(0.65, Math.exp(-frac * 4.4) * 0.42 * chorusMul);
-        rawMid = Math.min(
-          0.62,
-          (0.22 + 0.16 * Math.sin(beatPhase * Math.PI * 2.0) ** 2) * chorusMul
-        );
-        rawAll = Math.min(0.65, (0.24 + rawBass * 0.55) * chorusMul);
+        if (isChristmasList) {
+          const bm = sampleChristmasListBands(songT);
+          rawBass = bm.bass * 0.78;
+          rawMid = Math.max(bm.flux * 0.72, bm.energy * 0.48);
+          rawAll = bm.energy * 0.68;
+          realPeakPulse = bm.peakPulse;
+          if (bm.prevPeak >= 0 && bm.prevPeak !== lastBeatPeak) {
+            lastBeatPeak = bm.prevPeak;
+            realBeatTriggered = true;
+            beatImpulse = Math.min(1, Math.max(beatImpulse, 0.68 + bm.flux * 0.38));
+          }
+        } else {
+          // Tempo-synced synthetic energy for custom imported MP3 tracks
+          const bpm = 104;
+          const beatPhase = (songT * bpm) / 60;
+          const frac = beatPhase - Math.floor(beatPhase);
+          rawBass = Math.min(0.65, Math.exp(-frac * 4.4) * 0.45);
+          rawMid = Math.min(0.62, 0.20 + 0.18 * Math.sin(beatPhase * Math.PI * 2.0) ** 2);
+          rawAll = Math.min(0.65, 0.22 + rawBass * 0.55);
+        }
+      } else {
+        lastBeatPeak = -99;
       }
 
-      const targetBass = Math.min(1, rawBass * 1.55 + synthBassBoost * 0.72);
-      const targetMid = Math.min(1, rawMid * 1.85 + pulseBoost * 0.35);
-      const targetAll = Math.min(1, rawAll * 2.25);
+      const targetBass = Math.min(1, rawBass * 1.25 + synthBassBoost * 0.72);
+      const targetMid = Math.min(1, rawMid * 1.45 + pulseBoost * 0.35);
+      const targetAll = Math.min(1, rawAll * 1.65);
 
       avgBass += (targetBass - avgBass) * Math.min(1, dt * 2.2);
       beatCooldown = Math.max(0, beatCooldown - dt);
-      let beatHit = false;
-      if (targetBass > avgBass * 1.16 + 0.055 && beatCooldown <= 0) {
-        beatImpulse = Math.min(1, beatImpulse + 0.92);
+      let beatHit = realBeatTriggered;
+      if (!realPeakPulse && targetBass > avgBass * 1.16 + 0.055 && beatCooldown <= 0) {
+        beatImpulse = Math.min(1, beatImpulse + 0.88);
         beatCooldown = 0.24;
         beatHit = true;
       }
 
       synthBassBoost = Math.max(0, synthBassBoost - dt * 2.6);
-      beatImpulse = Math.max(0, beatImpulse - dt * 4.5);
+      beatImpulse = Math.max(0, beatImpulse - dt * 5.2);
       pulseBoost = Math.max(0, pulseBoost - dt * 1.8);
 
       const combinedEnergy = Math.max(targetAll, pulseBoost * 0.45, targetBass * 0.55);
@@ -526,7 +539,7 @@ export function createMusicBox() {
         energy: smoothedEnergy,
         bass: smoothedBass,
         mid: smoothedMid,
-        beat: beatImpulse,
+        beat: Math.max(beatImpulse, realPeakPulse * 0.92),
         beatHit,
       };
     },
