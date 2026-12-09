@@ -1,4 +1,4 @@
-export const MAX_PHOTO_SLOTS = 30;
+export const MAX_PHOTO_SLOTS = 44;
 
 function resolvePublicPath(src) {
   if (!src || /^(https?:|blob:|data:)/i.test(src)) return src;

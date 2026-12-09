@@ -1,5 +1,5 @@
 {
-  "maxSlots": 30,
+  "maxSlots": 44,
   "photos": [
     {
       "src": "./photos/photo-01.jpg",
@@ -12,6 +12,18 @@
       "title": "廊桥听风",
       "date": "廊桥听风",
       "caption": "青山、溪水与旧木廊桥，定格这一刻的安静心动"
+    },
+    {
+      "src": "./photos/photo-27.jpg",
+      "title": "风衣轻语",
+      "date": "风衣轻语",
+      "caption": "卡其风衣配黑框眼镜轻点脸颊，镜子里藏着秋日最温柔的心动"
+    },
+    {
+      "src": "./photos/photo-28.jpg",
+      "title": "酷飒阶梯",
+      "date": "酷飒阶梯",
+      "caption": "红黑条纹搭墨镜与耳机，随手靠在铁艺楼梯边就是封面级大片"
     },
     {
       "src": "./photos/photo-03.jpg",
@@ -44,10 +56,22 @@
       "caption": "浪花、白裙与海边晴空，把整片夏天的蔚蓝都留给你"
     },
     {
+      "src": "./photos/photo-14.jpg",
+      "title": "落日疾风",
+      "date": "落日疾风",
+      "caption": "戴上红帽与耳机迎着晚风，连身后呼啸的暮色都在为你加速"
+    },
+    {
       "src": "./photos/photo-08.jpg",
       "title": "街角光影",
       "date": "街角光影",
       "caption": "穿过斑驳树影与暖黄街角，每一步都踩在好心情上"
+    },
+    {
+      "src": "./photos/photo-29.jpg",
+      "title": "清浅一笑",
+      "date": "清浅一笑",
+      "caption": "素净白衣与黑框眼镜，不经意扬起的嘴角自带治愈全世界的温柔"
     },
     {
       "src": "./photos/photo-09.jpg",
@@ -74,16 +98,16 @@
       "caption": "金色阳光穿过发丝，你笑起来的瞬间比晴空更耀眼"
     },
     {
+      "src": "./photos/photo-30.jpg",
+      "title": "仰角星芒",
+      "date": "仰角星芒",
+      "caption": "午后暖光洒在红发与墨镜上，仰拍视角下的你酷得让人挪不开眼"
+    },
+    {
       "src": "./photos/photo-13.jpg",
       "title": "沿途心动",
       "date": "沿途心动",
       "caption": "车窗外树影向后飞逝，而副驾的侧颜让整段旅途都闪闪发光"
-    },
-    {
-      "src": "./photos/photo-14.jpg",
-      "title": "落日疾风",
-      "date": "落日疾风",
-      "caption": "戴上红帽与耳机迎着晚风，连身后呼啸的暮色都在为你加速"
     },
     {
       "src": "./photos/photo-15.jpg",
@@ -104,10 +128,22 @@
       "caption": "指尖漏下细软海沙，把一整片蔚蓝与自由都折进盛夏记忆"
     },
     {
+      "src": "./photos/photo-31.jpg",
+      "title": "冬日毛领",
+      "date": "冬日毛领",
+      "caption": "裹进软乎乎的米白毛领外套里，连整个冬天的寒意都被你融化"
+    },
+    {
       "src": "./photos/photo-18.jpg",
       "title": "长廊曳影",
       "date": "长廊曳影",
       "caption": "阳光把木廊与裙摆描上金边，时间慢得刚好够认真看你"
+    },
+    {
+      "src": "./photos/photo-22.jpg",
+      "title": "红黑格调",
+      "date": "红黑格调",
+      "caption": "明艳红黑配一点慵懒滤镜，人群里一眼就能认出的独特气质"
     },
     {
       "src": "./photos/photo-19.jpg",
@@ -122,16 +158,16 @@
       "caption": "镜前比个耶的小俏皮，把出发前的雀跃心情悄悄存档"
     },
     {
+      "src": "./photos/photo-32.jpg",
+      "title": "赴约星海",
+      "date": "赴约星海",
+      "caption": "手举应援棒在万人看台前比个耶，把这场奔赴星海的快乐永久定格"
+    },
+    {
       "src": "./photos/photo-21.jpg",
       "title": "廿一璀璨",
       "date": "廿一璀璨",
       "caption": "把闪闪发光的二十一岁捧在手心，愿你永远被世界温柔偏爱"
-    },
-    {
-      "src": "./photos/photo-22.jpg",
-      "title": "红黑格调",
-      "date": "红黑格调",
-      "caption": "明艳红黑配一点慵懒滤镜，人群里一眼就能认出的独特气质"
     },
     {
       "src": "./photos/photo-23.jpg",
@@ -144,6 +180,12 @@
       "title": "汕头旧街",
       "date": "汕头旧街",
       "caption": "走在汕头老骑楼的暖黄胶片光里，连旧时光都因你而鲜活"
+    },
+    {
+      "src": "./photos/photo-33.jpg",
+      "title": "街头甜酷",
+      "date": "街头甜酷",
+      "caption": "手握香芋冰饮站在撞色海报墙前，甜度与气场同时拉满的午后"
     },
     {
       "src": "./photos/photo-25.jpg",
