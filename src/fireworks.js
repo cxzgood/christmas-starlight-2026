@@ -1,0 +1,402 @@
+import * as THREE from 'three';
+import { TAU } from './common.js';
+
+const MAX_PARTICLES = 6000;
+
+/**
+ * Real-time 3D particle fireworks with rising rockets and 4 burst shapes:
+ * - Chrysanthemum sphere
+ * - Weeping willow (long drooping gold trails)
+ * - Saturn double ring
+ * - 3D Romantic Heart
+ */
+export function createFireworks(scene, onBurstAudio) {
+  const positions = new Float32Array(MAX_PARTICLES * 3);
+  const colors = new Float32Array(MAX_PARTICLES * 3);
+  const sizes = new Float32Array(MAX_PARTICLES);
+  const alphas = new Float32Array(MAX_PARTICLES);
+
+  const velX = new Float32Array(MAX_PARTICLES);
+  const velY = new Float32Array(MAX_PARTICLES);
+  const velZ = new Float32Array(MAX_PARTICLES);
+  const age = new Float32Array(MAX_PARTICLES);
+  const life = new Float32Array(MAX_PARTICLES);
+  const drag = new Float32Array(MAX_PARTICLES);
+  const grav = new Float32Array(MAX_PARTICLES);
+  const crackle = new Float32Array(MAX_PARTICLES);
+
+  let cursor = 0;
+  const rockets = [];
+  const scheduledSalvos = [];
+
+  const geometry = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(positions, 3);
+  const colAttr = new THREE.BufferAttribute(colors, 3);
+  const sizeAttr = new THREE.BufferAttribute(sizes, 1);
+  const alphaAttr = new THREE.BufferAttribute(alphas, 1);
+
+  geometry.setAttribute('position', posAttr);
+  geometry.setAttribute('aColor', colAttr);
+  geometry.setAttribute('aSize', sizeAttr);
+  geometry.setAttribute('aAlpha', alphaAttr);
+
+  const uniforms = {
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+  };
+
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      attribute vec3 aColor;
+      attribute float aSize;
+      attribute float aAlpha;
+      uniform float uPixelRatio;
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        vColor = aColor;
+        vAlpha = aAlpha;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(aSize * 58.0 * uPixelRatio / max(1.0, -mv.z), 0.0, 26.0) * step(0.01, aAlpha);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        if (vAlpha < 0.01) discard;
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        float glow = pow(1.0 - d * 2.0, 2.0);
+        gl_FragColor = vec4(vColor * 1.45, glow * vAlpha);
+      }
+    `,
+  });
+
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  scene.add(points);
+
+  function spawnParticle(x, y, z, vx, vy, vz, col, sz, lf, dr = 0.96, gr = 1.6, cr = 0) {
+    const i = cursor;
+    cursor = (cursor + 1) % MAX_PARTICLES;
+    positions[i * 3] = x;
+    positions[i * 3 + 1] = y;
+    positions[i * 3 + 2] = z;
+    velX[i] = vx;
+    velY[i] = vy;
+    velZ[i] = vz;
+    colors[i * 3] = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+    sizes[i] = sz;
+    alphas[i] = 1.0;
+    age[i] = 0.001;
+    life[i] = lf;
+    drag[i] = dr;
+    grav[i] = gr;
+    crackle[i] = cr;
+  }
+
+  function burst(origin, theme, opts = {}) {
+    const { forcedType = null, golden = false, grandHeart = false } = opts;
+    const type = forcedType !== null ? forcedType : Math.floor(Math.random() * 4);
+    const palette = golden
+      ? [
+          new THREE.Color('#ffd97d'),
+          new THREE.Color('#fff2c6'),
+          new THREE.Color('#ffbe55'),
+          new THREE.Color('#ff9eb8'),
+          new THREE.Color('#ffffff'),
+        ]
+      : [
+          theme.starColor.clone(),
+          theme.ribbonA.clone(),
+          theme.needleBright.clone(),
+          new THREE.Color('#ff8bb3'),
+          new THREE.Color('#ffffff'),
+        ];
+    const colA = palette[Math.floor(Math.random() * palette.length)];
+    const colB = palette[Math.floor(Math.random() * palette.length)];
+    const baseCount = type === 3 ? (grandHeart ? 340 : 210) : 190;
+    const count = golden ? Math.round(baseCount * 1.25) : baseCount;
+
+    if (onBurstAudio) onBurstAudio();
+
+    for (let i = 0; i < count; i++) {
+      let vx = 0;
+      let vy = 0;
+      let vz = 0;
+      let col = i % 2 === 0 ? colA : colB;
+      let pLife = 1.3 + Math.random() * 0.9;
+      let pDrag = 0.965;
+      let pGrav = 1.65;
+      let pSize = 0.9 + Math.random() * 0.85;
+      let pCrackle = Math.random() > 0.65 ? 1 : 0;
+
+      if (type === 0) {
+        // Chrysanthemum sphere
+        const theta = Math.random() * TAU;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = 3.2 + Math.random() * 1.4;
+        vx = Math.sin(phi) * Math.cos(theta) * speed;
+        vy = Math.cos(phi) * speed;
+        vz = Math.sin(phi) * Math.sin(theta) * speed;
+      } else if (type === 1) {
+        // Weeping willow
+        const theta = Math.random() * TAU;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = 2.4 + Math.random() * 1.6;
+        vx = Math.sin(phi) * Math.cos(theta) * speed;
+        vy = Math.cos(phi) * speed * 0.85 + 0.6;
+        vz = Math.sin(phi) * Math.sin(theta) * speed;
+        col = new THREE.Color('#ffd980');
+        pLife = 1.85 + Math.random() * 0.9;
+        pDrag = 0.945;
+        pGrav = 2.15;
+        pSize = 1.15;
+      } else if (type === 2) {
+        // Saturn double ring + core
+        if (i < count * 0.65) {
+          const ang = (i / (count * 0.65)) * TAU;
+          const speed = 3.4 + (Math.random() - 0.5) * 0.35;
+          vx = Math.cos(ang) * speed;
+          vy = Math.sin(ang) * speed * 0.35;
+          vz = Math.sin(ang) * speed * 0.85;
+        } else {
+          const theta = Math.random() * TAU;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const speed = 1.5 + Math.random() * 0.7;
+          vx = Math.sin(phi) * Math.cos(theta) * speed;
+          vy = Math.cos(phi) * speed;
+          vz = Math.sin(phi) * Math.sin(theta) * speed;
+          col = theme.starColor;
+        }
+      } else {
+        // 3D Romantic Heart (supports Grand Double-Layer Heart on double-tap!)
+        if (grandHeart) {
+          const t = (i / count) * TAU;
+          const hx = 16 * Math.pow(Math.sin(t), 3);
+          const hy =
+            13 * Math.cos(t) -
+            5 * Math.cos(2 * t) -
+            2 * Math.cos(3 * t) -
+            Math.cos(4 * t);
+          if (i < count * 0.58) {
+            // Outer radiant rose-pink layer
+            const scale = 0.27 + Math.random() * 0.03;
+            vx = hx * scale;
+            vy = hy * scale;
+            vz = (Math.random() - 0.5) * 1.05;
+            col = i % 3 === 0 ? new THREE.Color('#ff8bb8') : new THREE.Color('#ff5e9c');
+            pSize = 1.2 + Math.random() * 0.85;
+          } else if (i < count * 0.88) {
+            // Inner champagne-gold contour
+            const scale = 0.165 + Math.random() * 0.025;
+            vx = hx * scale;
+            vy = hy * scale;
+            vz = (Math.random() - 0.5) * 0.75;
+            col = new THREE.Color('#ffe09a');
+            pSize = 1.0 + Math.random() * 0.7;
+          } else {
+            // Sparkling romantic dust core
+            const ang = Math.random() * TAU;
+            const spd = 0.5 + Math.random() * 1.5;
+            vx = Math.cos(ang) * spd;
+            vy = Math.sin(ang) * spd;
+            vz = (Math.random() - 0.5) * 1.1;
+            col = new THREE.Color('#fff4d8');
+            pSize = 0.85 + Math.random() * 0.65;
+          }
+          pLife = 1.85 + Math.random() * 0.75;
+          pDrag = 0.96;
+          pGrav = 0.85;
+        } else {
+          const t = (i / count) * TAU;
+          const hx = 16 * Math.pow(Math.sin(t), 3);
+          const hy =
+            13 * Math.cos(t) -
+            5 * Math.cos(2 * t) -
+            2 * Math.cos(3 * t) -
+            Math.cos(4 * t);
+          const scale = 0.21 + Math.random() * 0.03;
+          vx = hx * scale;
+          vy = hy * scale;
+          vz = (Math.random() - 0.5) * 0.9;
+          col = new THREE.Color('#ff70a6');
+          pDrag = 0.955;
+          pGrav = 1.15;
+        }
+      }
+
+      spawnParticle(
+        origin.x,
+        origin.y,
+        origin.z,
+        vx,
+        vy,
+        vz,
+        col,
+        pSize,
+        pLife,
+        pDrag,
+        pGrav,
+        pCrackle
+      );
+    }
+  }
+
+  function launchFirework(targetPos, theme, opts = {}) {
+    const startX = targetPos.x + (Math.random() - 0.5) * 1.6;
+    const startZ = targetPos.z + (Math.random() - 0.5) * 1.2;
+    const start = new THREE.Vector3(startX, 0.2, startZ);
+    const duration = opts.duration || 0.65 + Math.random() * 0.25;
+    rockets.push({
+      pos: start.clone(),
+      start,
+      target: targetPos.clone(),
+      elapsed: 0,
+      duration,
+      theme,
+      opts,
+    });
+  }
+
+  function launchHeartFirework(targetPos, theme) {
+    launchFirework(targetPos, theme, { forcedType: 3, grandHeart: true, duration: 0.48 });
+  }
+
+  function launchFinaleSalvo(theme) {
+    const cues = [
+      { delay: 0.0, pos: new THREE.Vector3(-4.8, 6.4, -5.8), opts: { forcedType: 1, golden: true } },
+      { delay: 0.18, pos: new THREE.Vector3(4.8, 6.4, -5.8), opts: { forcedType: 1, golden: true } },
+      { delay: 0.48, pos: new THREE.Vector3(-2.5, 7.6, -6.5), opts: { forcedType: 0, golden: true } },
+      { delay: 0.66, pos: new THREE.Vector3(2.5, 7.6, -6.5), opts: { forcedType: 0, golden: true } },
+      { delay: 1.02, pos: new THREE.Vector3(0.0, 7.8, -5.2), opts: { forcedType: 3, golden: false } },
+      { delay: 1.38, pos: new THREE.Vector3(-5.6, 5.8, -6.2), opts: { forcedType: 2, golden: true } },
+      { delay: 1.58, pos: new THREE.Vector3(5.6, 5.8, -6.2), opts: { forcedType: 2, golden: true } },
+    ];
+    cues.forEach((cue) => {
+      scheduledSalvos.push({ ...cue, theme });
+    });
+  }
+
+  let autoShow = true;
+  let nextAutoTime = 1.8;
+
+  return {
+    launchFirework,
+    launchHeartFirework,
+    launchFinaleSalvo,
+    setAutoShow(enabled) {
+      autoShow = enabled;
+    },
+    isAutoShow() {
+      return autoShow;
+    },
+    update(dt, time, canAutoShow, theme, audioBands = null) {
+      // Trigger queued finale celebratory fireworks
+      for (let i = scheduledSalvos.length - 1; i >= 0; i--) {
+        const salvo = scheduledSalvos[i];
+        salvo.delay -= dt;
+        if (salvo.delay <= 0) {
+          launchFirework(salvo.pos, theme || salvo.theme, salvo.opts);
+          scheduledSalvos.splice(i, 1);
+        }
+      }
+
+      // Auto firework show behind the tree (dynamically synced to musical energy & beat)
+      if (autoShow && canAutoShow) {
+        nextAutoTime -= dt;
+        const energy = audioBands ? audioBands.energy : 0;
+        const bass = audioBands ? audioBands.bass : 0;
+        const beat = audioBands ? audioBands.beat : 0;
+        const beatSnap = !audioBands || (nextAutoTime <= 0.65 && beat > 0.42) || nextAutoTime <= -0.5;
+        if (nextAutoTime <= 0.65 && beatSnap) {
+          const isQuiet = audioBands && energy < 0.20 && bass < 0.26;
+          const isEnergetic = audioBands && (bass > 0.38 || energy > 0.34);
+          nextAutoTime = isQuiet
+            ? 3.8 + Math.random() * 1.4
+            : isEnergetic
+              ? 1.5 + Math.random() * 1.0
+              : 2.3 + Math.random() * 1.6;
+          const side = Math.random() > 0.5 ? 1 : -1;
+          const tx = side * (3.2 + Math.random() * 5.2);
+          const ty = 5.4 + Math.random() * 3.6;
+          const tz = -4.5 - Math.random() * 6.5;
+          launchFirework(new THREE.Vector3(tx, ty, tz), theme);
+        }
+      }
+
+      // Update rising rockets
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const rk = rockets[i];
+        rk.elapsed += dt;
+        const t = Math.min(1, rk.elapsed / rk.duration);
+        const ease = 1 - Math.pow(1 - t, 2);
+        rk.pos.lerpVectors(rk.start, rk.target, ease);
+        rk.pos.x += Math.sin(t * 9.0) * 0.04;
+
+        // Golden tail sparks
+        for (let k = 0; k < 2; k++) {
+          spawnParticle(
+            rk.pos.x,
+            rk.pos.y,
+            rk.pos.z,
+            (Math.random() - 0.5) * 0.45,
+            -1.2 - Math.random() * 0.8,
+            (Math.random() - 0.5) * 0.45,
+            rk.theme.starColor,
+            0.95,
+            0.38,
+            0.94,
+            1.4,
+            0
+          );
+        }
+
+        if (t >= 1) {
+          burst(rk.target, rk.theme, rk.opts);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Update active burst/trail particles
+      const dragPow = Math.max(0.01, dt * 60);
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        if (age[i] <= 0) continue;
+        age[i] += dt;
+        if (age[i] >= life[i]) {
+          age[i] = 0;
+          alphas[i] = 0;
+          continue;
+        }
+
+        const dFactor = Math.pow(drag[i], dragPow);
+        velX[i] *= dFactor;
+        velY[i] = velY[i] * dFactor - grav[i] * dt;
+        velZ[i] *= dFactor;
+
+        positions[i * 3] += velX[i] * dt;
+        positions[i * 3 + 1] += velY[i] * dt;
+        positions[i * 3 + 2] += velZ[i] * dt;
+
+        const norm = age[i] / life[i];
+        let a = Math.pow(1 - norm, 1.35);
+        if (crackle[i] > 0.5 && norm > 0.55) {
+          a *= 0.4 + 0.6 * Math.abs(Math.sin((time + i) * 28.0));
+        }
+        alphas[i] = a;
+      }
+
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+      sizeAttr.needsUpdate = true;
+      alphaAttr.needsUpdate = true;
+    },
+  };
+}

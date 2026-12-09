@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#02050d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Merry Christmas · 3D 粒子圣诞树</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Great+Vibes&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@300;400;600&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+  </head>
+  <body class="pure-mode">
+    <canvas id="scene"></canvas>
+
+    <!-- Opening Wax-Seal Gift Envelope Curtain -->
+    <div id="intro-curtain" role="dialog" aria-modal="true" aria-labelledby="intro-headline">
+      <div class="envelope-card">
+        <div class="envelope-inner-frame" aria-hidden="true"></div>
+        <svg class="envelope-filigree" viewBox="0 0 440 360" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M 18 42 L 18 18 L 42 18 M 422 42 L 422 18 L 398 18 M 18 318 L 18 342 L 42 342 M 422 318 L 422 342 L 398 342" fill="none" stroke="rgba(255, 226, 158, 0.56)" stroke-width="1.2" />
+          <path d="M 60 32 L 176 32 M 264 32 L 380 32" fill="none" stroke="rgba(255, 224, 152, 0.28)" stroke-width="0.9" />
+          <path d="M 220 18 L 222.8 29.2 L 234 32 L 222.8 34.8 L 220 46 L 217.2 34.8 L 206 32 L 217.2 29.2 Z" fill="rgba(255, 232, 174, 0.86)" />
+        </svg>
+        <div class="envelope-eyebrow">WINTER STARLIGHT · 2026</div>
+        <div id="intro-recipient" class="intro-recipient">致 特别的你</div>
+        <h2 id="intro-headline">Merry Christmas</h2>
+        <p class="intro-teaser">为你点亮一棵冬夜星尘圣诞树，藏着今冬最闪亮的回忆</p>
+        <button id="btn-unseal-gift" type="button" class="wax-seal-btn">
+          <span class="wax-seal-emblem" aria-hidden="true">
+            <span class="wax-seal-halo"></span>
+            <span class="wax-seal-halo halo-outer"></span>
+            <svg viewBox="0 0 48 48" width="30" height="30">
+              <path
+                d="M24 5 L27.6 18.2 L41 19 L30.4 27 L34 40 L24 32.5 L14 40 L17.6 27 L7 19 L20.4 18.2 Z"
+                fill="rgba(255, 238, 192, 0.95)"
+              />
+            </svg>
+          </span>
+          <span class="wax-seal-text">轻触火漆 · 开启冬夜星辰与音乐</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Cinematic Photo Subtitle Overlay -->
+    <div id="photo-caption" aria-live="polite">
+      <div class="photo-caption-meta">
+        <span id="photo-caption-index">01 / 26</span>
+        <span class="photo-caption-dot" aria-hidden="true"></span>
+        <span id="photo-caption-date">窗边暖阳</span>
+        <span id="photo-caption-pause" class="photo-pause-badge hidden">⏸ 细看中 · 轻点收回</span>
+      </div>
+      <div class="photo-caption-rule" aria-hidden="true"></div>
+      <p id="photo-caption-text"></p>
+    </div>
+
+    <!-- Left-mid elegant greeting overlay -->
+    <section id="greeting-overlay" aria-label="节日祝福">
+      <h1 id="greeting-title">Merry Christmas</h1>
+      <div class="greeting-sub">
+        <span class="rule"></span>
+        <span id="greeting-subtitle">圣诞快乐 · 2026</span>
+        <span class="rule"></span>
+      </div>
+    </section>
+
+    <!-- Synchronized Bilingual Rolling Lyrics -->
+    <aside id="lyrics-overlay" class="lyrics-overlay" aria-live="off" aria-label="同步双语歌词">
+      <div class="lyrics-viewport" id="lyrics-viewport">
+        <div class="lyrics-track" id="lyrics-track"></div>
+      </div>
+    </aside>
+
+    <!-- Initial interactive hint toast -->
+    <div id="hint-toast" role="status">
+      拖拽旋转 · 轻点照片暂停细看 · 双击心形烟花 · 点击冰面冰晶涟漪
+    </div>
+
+    <!-- Bottom frosted-glass HUD dock -->
+    <nav id="control-dock" aria-label="场景控制">
+      <div class="dock-group theme-group" role="group" aria-label="主题配色">
+        <button class="theme-btn" data-theme="emerald" title="翡翠金 (1)">
+          <span class="swatch"></span>
+          <span class="label">翡翠金</span>
+        </button>
+        <button class="theme-btn active" data-theme="diamond" title="星钻银 (2)">
+          <span class="swatch"></span>
+          <span class="label">星钻银</span>
+        </button>
+        <button class="theme-btn" data-theme="frost" title="冰雪蓝 (3)">
+          <span class="swatch"></span>
+          <span class="label">冰雪蓝</span>
+        </button>
+        <button class="theme-btn" data-theme="sakura" title="樱花粉 (4)">
+          <span class="swatch"></span>
+          <span class="label">樱花粉</span>
+        </button>
+        <button class="theme-btn" data-theme="nebula" title="星云紫 (5)">
+          <span class="swatch"></span>
+          <span class="label">星云紫</span>
+        </button>
+        <button class="theme-btn" data-theme="prism" title="幻彩流光 (6)">
+          <span class="swatch"></span>
+          <span class="label">幻彩流光</span>
+        </button>
+      </div>
+
+      <div class="dock-divider"></div>
+
+      <div class="dock-group action-group">
+        <button id="btn-auto" class="action-btn active" title="自动轮播全部特效 (P)">
+          <span class="icon">🔄</span>
+          <span class="label">自动轮播</span>
+        </button>
+        <button id="btn-scatter" class="action-btn" title="星尘聚散 (Space)">
+          <span class="icon">✨</span>
+          <span class="label">星尘聚散</span>
+        </button>
+        <button id="btn-replay" class="action-btn" title="重播开场 (R)">
+          <span class="icon">🎬</span>
+          <span class="label">重播</span>
+        </button>
+        <button id="btn-firework" class="action-btn active" title="烟花绽放 / 自动烟花 (F)">
+          <span class="icon">🎆</span>
+          <span class="label">烟花</span>
+        </button>
+        <button id="btn-music" class="action-btn" title="BGM 音乐面板 (M)">
+          <span class="icon">🎵</span>
+          <span class="label">BGM</span>
+        </button>
+        <button id="btn-lyrics" class="action-btn active" title="显示 / 隐藏同步歌词 (L)">
+          <span class="icon">📝</span>
+          <span class="label">歌词</span>
+        </button>
+        <button id="btn-aurora" class="action-btn active" title="切换极光形态 (A)">
+          <span class="icon">🌌</span>
+          <span class="label">极光·幕帘</span>
+        </button>
+        <button id="btn-snow" class="action-btn active" title="切换雪量 (S)">
+          <span class="icon">❄️</span>
+          <span class="label">微雪</span>
+        </button>
+        <button id="btn-parallax" class="action-btn active" title="3D 陀螺仪 / 视差景深 (G)">
+          <span class="icon">🧭</span>
+          <span class="label">3D视差</span>
+        </button>
+        <button id="btn-photos" class="action-btn" title="上传/管理星辰照片 (最多30张)">
+          <span class="icon">🖼️</span>
+          <span class="label">照片(26/30)</span>
+        </button>
+        <button id="btn-edit-greeting" class="action-btn" title="自定义祝福与长信">
+          <span class="icon">✏️</span>
+          <span class="label">祝福</span>
+        </button>
+        <button id="btn-letter" class="action-btn" title="打开圣诞贺卡">
+          <span class="icon">💌</span>
+          <span class="label">贺卡</span>
+        </button>
+        <button id="btn-pure" class="action-btn" title="收起控制栏 / 访客纯净模式 (H)">
+          <span class="icon">👁️</span>
+          <span class="label">收起</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Visitor Minimal Collapsible Corner Capsule (collapsed by default for full immersion) -->
+    <div id="visitor-bar" class="collapsed" aria-label="极简访客栏">
+      <div class="visitor-drawer">
+        <button id="btn-mini-music" type="button" class="visitor-pill" title="播放 / 暂停音乐 (M)">
+          <span class="mini-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="visitor-label">音乐</span>
+        </button>
+        <button id="btn-mini-lyrics" type="button" class="visitor-pill active" title="显示 / 隐藏歌词 (L)">
+          <span class="visitor-label">词</span>
+        </button>
+        <button id="btn-mini-letter" type="button" class="visitor-pill" title="查看圣诞贺卡">
+          <span>💌</span>
+        </button>
+        <button id="btn-mini-menu" type="button" class="visitor-pill" title="展开全部控制栏 (H)">
+          <span>🎛️</span>
+          <span class="visitor-label">菜单</span>
+        </button>
+      </div>
+      <button id="btn-visitor-toggle" type="button" class="visitor-orb" title="展开 / 收起快捷栏" aria-expanded="false">
+        <span>✦</span>
+      </button>
+    </div>
+
+    <!-- Sleek BGM Mini-Player Popover -->
+    <aside id="bgm-panel" class="hidden" aria-label="背景音乐控制">
+      <div class="bgm-header">
+        <span class="bgm-title">🎵 背景音乐 BGM</span>
+        <button id="btn-bgm-close" type="button" class="bgm-close" title="收起">×</button>
+      </div>
+      <div class="bgm-now">
+        <span id="bgm-status-pill" class="bgm-status">已暂停</span>
+        <span id="bgm-track-name" class="bgm-track-name">内置水晶八音盒 · 圣诞组曲</span>
+      </div>
+      <div class="bgm-controls">
+        <button id="btn-bgm-prev" type="button" class="bgm-ctrl-btn" title="上一首">⏮</button>
+        <button id="btn-bgm-play" type="button" class="bgm-play-btn" title="播放 / 暂停">▶ 播放</button>
+        <button id="btn-bgm-next" type="button" class="bgm-ctrl-btn" title="下一首">⏭</button>
+        <label class="bgm-vol-wrap" title="音量">
+          <span>🔊</span>
+          <input id="bgm-volume" type="range" min="0" max="1" step="0.02" value="0.78" />
+        </label>
+      </div>
+      <div id="bgm-playlist" class="bgm-playlist"></div>
+      <div class="bgm-footer">
+        <label class="bgm-import-pill" for="input-bgm">
+          <span>＋ 本地导入歌曲试听 (MP3/M4A/WAV)</span>
+          <input id="input-bgm" type="file" accept="audio/*" multiple />
+        </label>
+        <p class="bgm-note">之后把选好的歌发给我，会直接内置进网页链接里自动播放。</p>
+      </div>
+    </aside>
+
+    <!-- Inline Greeting & Finale Letter Editor Popover -->
+    <div id="greeting-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+      <div class="modal-card greeting-modal-card">
+        <h2 id="modal-heading">定制你的圣诞祝福与长信</h2>
+        <label>
+          <span>收件人称呼（开场信封 &amp; 终章贺卡）</span>
+          <input id="input-recipient" type="text" maxlength="24" value="致 特别的你" />
+        </label>
+        <label>
+          <span>主标题</span>
+          <input id="input-title" type="text" maxlength="36" value="Merry Christmas" />
+        </label>
+        <label>
+          <span>副标题 / 署名</span>
+          <input id="input-subtitle" type="text" maxlength="40" value="圣诞快乐 · 2026" />
+        </label>
+        <label>
+          <span>终章圣诞长信</span>
+          <textarea id="input-letter" rows="4" maxlength="320"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button id="btn-modal-cancel" type="button">取消</button>
+          <button id="btn-modal-save" type="button" class="primary">应用祝福</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finale Celebratory Christmas Letter Modal -->
+    <div id="finale-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="finale-recipient">
+      <div class="modal-card finale-card">
+        <div class="finale-inner-frame" aria-hidden="true"></div>
+        <svg class="finale-filigree" viewBox="0 0 460 380" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M 18 42 L 18 18 L 42 18 M 442 42 L 442 18 L 418 18 M 18 338 L 18 362 L 42 362 M 442 338 L 442 362 L 418 362" fill="none" stroke="rgba(255, 226, 158, 0.52)" stroke-width="1.2" />
+        </svg>
+        <button id="btn-finale-close" type="button" class="finale-close" title="关闭">×</button>
+        <div class="finale-seal-top" aria-hidden="true">
+          <span class="finale-seal-dot">✦</span>
+          <span class="finale-eyebrow">WINTER STARLIGHT LETTER</span>
+        </div>
+        <div class="finale-script" aria-hidden="true">Merry Christmas</div>
+        <div id="finale-recipient" class="finale-recipient">致 特别的你：</div>
+        <div class="finale-rule" aria-hidden="true"></div>
+        <div id="finale-body" class="finale-body"></div>
+        <div class="finale-rule" aria-hidden="true"></div>
+        <div id="finale-signature" class="finale-signature">—— 圣诞快乐 · 2026</div>
+        <div class="modal-actions finale-actions">
+          <button id="btn-finale-rewatch" type="button">✨ 再看星海回忆</button>
+          <button id="btn-finale-tree" type="button" class="primary">🎄 静赏圣诞树</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Starburst Photo Gallery Manager Modal (30 reserved slots) -->
+    <div id="photos-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="photos-modal-heading">
+      <div class="modal-card photos-modal-card">
+        <div class="photos-header">
+          <h2 id="photos-modal-heading">星辰照片墙管理</h2>
+          <span id="photos-slot-badge" class="slot-badge">已预留 30 位 · 当前 26 / 30</span>
+        </div>
+
+        <div class="photos-toolbar">
+          <label class="upload-pill" for="input-photos">
+            <span>＋ 选择/追加照片（最多 30 张）</span>
+            <input id="input-photos" type="file" accept="image/*" multiple />
+          </label>
+          <button id="btn-photos-reset" type="button" class="ghost-btn">恢复默认</button>
+        </div>
+
+        <div id="photos-grid" class="photos-grid"></div>
+
+        <div id="photo-caption-editor" class="photo-caption-editor hidden">
+          <div class="photo-edit-head">
+            <span id="photo-edit-label">正在编辑第 01 张</span>
+            <span id="photo-edit-saved" class="photo-edit-saved">已保存</span>
+          </div>
+          <div class="photo-edit-fields">
+            <input id="input-photo-date" type="text" placeholder="日期，如 2026.12.24" maxlength="24" />
+            <input id="input-photo-caption" type="text" placeholder="照片专属字幕 / 一句话回忆" maxlength="60" />
+            <button id="btn-photo-caption-save" type="button">保存字幕</button>
+          </div>
+        </div>
+
+        <p class="photos-tip">
+          点击任意照片缩略图可编辑专属日期与电影字幕；如需发链接给好友看你的照片，请将图片放入
+          <code>public/photos/</code> 并在 <code>manifest.json</code> 登记。
+        </p>
+
+        <div class="modal-actions">
+          <button id="btn-photos-close" type="button">关闭</button>
+          <button id="btn-photos-play" type="button" class="primary">✨ 立即星辰展示</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

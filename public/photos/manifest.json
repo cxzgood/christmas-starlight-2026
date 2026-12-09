@@ -1,0 +1,161 @@
+{
+  "maxSlots": 30,
+  "photos": [
+    {
+      "src": "./photos/photo-01.jpg",
+      "title": "窗边暖阳",
+      "date": "窗边暖阳",
+      "caption": "午后的阳光刚好落在发梢，连风都变得温柔起来"
+    },
+    {
+      "src": "./photos/photo-02.jpg",
+      "title": "廊桥听风",
+      "date": "廊桥听风",
+      "caption": "青山、溪水与旧木廊桥，定格这一刻的安静心动"
+    },
+    {
+      "src": "./photos/photo-03.jpg",
+      "title": "闪耀瞬间",
+      "date": "闪耀瞬间",
+      "caption": "把星光与仪式感捧在手里，愿每一岁都自由闪亮"
+    },
+    {
+      "src": "./photos/photo-04.jpg",
+      "title": "心动特写",
+      "date": "心动特写",
+      "caption": "熙攘的人潮里，镜头只一眼就锁定了最亮的主角"
+    },
+    {
+      "src": "./photos/photo-05.jpg",
+      "title": "镜中温柔",
+      "date": "镜中温柔",
+      "caption": "随手按下快门的日常，也藏着让人嘴角上扬的魔法"
+    },
+    {
+      "src": "./photos/photo-06.jpg",
+      "title": "夜色漫步",
+      "date": "夜色漫步",
+      "caption": "霓虹与晚风恰好相遇，这一帧像电影里的浪漫切片"
+    },
+    {
+      "src": "./photos/photo-07.jpg",
+      "title": "海风与白裙",
+      "date": "海风与白裙",
+      "caption": "浪花、白裙与海边晴空，把整片夏天的蔚蓝都留给你"
+    },
+    {
+      "src": "./photos/photo-08.jpg",
+      "title": "街角光影",
+      "date": "街角光影",
+      "caption": "穿过斑驳树影与暖黄街角，每一步都踩在好心情上"
+    },
+    {
+      "src": "./photos/photo-09.jpg",
+      "title": "雨夜荧光海",
+      "date": "雨夜荧光海",
+      "caption": "哪怕落着雨，手握荧光棒的夜晚也一样滚烫闪耀"
+    },
+    {
+      "src": "./photos/photo-10.jpg",
+      "title": "流动的胶片",
+      "date": "流动的胶片",
+      "caption": "世界在身旁飞驰虚化，而你站在光影中央格外耀眼"
+    },
+    {
+      "src": "./photos/photo-11.jpg",
+      "title": "万丈星海里",
+      "date": "万丈星海里",
+      "caption": "在万人合唱的璀璨灯海下，愿你永远热泪盈眶、尽兴而活"
+    },
+    {
+      "src": "./photos/photo-12.jpg",
+      "title": "沐光微笑",
+      "date": "沐光微笑",
+      "caption": "金色阳光穿过发丝，你笑起来的瞬间比晴空更耀眼"
+    },
+    {
+      "src": "./photos/photo-13.jpg",
+      "title": "沿途心动",
+      "date": "沿途心动",
+      "caption": "车窗外树影向后飞逝，而副驾的侧颜让整段旅途都闪闪发光"
+    },
+    {
+      "src": "./photos/photo-14.jpg",
+      "title": "落日疾风",
+      "date": "落日疾风",
+      "caption": "戴上红帽与耳机迎着晚风，连身后呼啸的暮色都在为你加速"
+    },
+    {
+      "src": "./photos/photo-15.jpg",
+      "title": "木檐竹灯",
+      "date": "木檐竹灯",
+      "caption": "旧木廊檐与竹编灯笼下，温柔的午后风里全都是你的模样"
+    },
+    {
+      "src": "./photos/photo-16.jpg",
+      "title": "星夜现场",
+      "date": "星夜现场",
+      "caption": "万千灯光与音浪即将沸腾的夜晚，你是最让人挪不开眼的焦点"
+    },
+    {
+      "src": "./photos/photo-17.jpg",
+      "title": "盛夏拾沙",
+      "date": "盛夏拾沙",
+      "caption": "指尖漏下细软海沙，把一整片蔚蓝与自由都折进盛夏记忆"
+    },
+    {
+      "src": "./photos/photo-18.jpg",
+      "title": "长廊曳影",
+      "date": "长廊曳影",
+      "caption": "阳光把木廊与裙摆描上金边，时间慢得刚好够认真看你"
+    },
+    {
+      "src": "./photos/photo-19.jpg",
+      "title": "甜度满分",
+      "date": "甜度满分",
+      "caption": "捧着提拉米苏的这一刻，桌上的甜点都不及你眼里的光甜"
+    },
+    {
+      "src": "./photos/photo-20.jpg",
+      "title": "旅途小记",
+      "date": "旅途小记",
+      "caption": "镜前比个耶的小俏皮，把出发前的雀跃心情悄悄存档"
+    },
+    {
+      "src": "./photos/photo-21.jpg",
+      "title": "廿一璀璨",
+      "date": "廿一璀璨",
+      "caption": "把闪闪发光的二十一岁捧在手心，愿你永远被世界温柔偏爱"
+    },
+    {
+      "src": "./photos/photo-22.jpg",
+      "title": "红黑格调",
+      "date": "红黑格调",
+      "caption": "明艳红黑配一点慵懒滤镜，人群里一眼就能认出的独特气质"
+    },
+    {
+      "src": "./photos/photo-23.jpg",
+      "title": "微醺星夜",
+      "date": "微醺星夜",
+      "caption": "在柔和虚化的夜色里比个耶，把这份轻松自在留在镜头里"
+    },
+    {
+      "src": "./photos/photo-24.jpg",
+      "title": "汕头旧街",
+      "date": "汕头旧街",
+      "caption": "走在汕头老骑楼的暖黄胶片光里，连旧时光都因你而鲜活"
+    },
+    {
+      "src": "./photos/photo-25.jpg",
+      "title": "灯火阑珊",
+      "date": "灯火阑珊",
+      "caption": "身后万盏彩灯温柔虚化，暖光落在肩头，夜色比星河还浪漫"
+    },
+    {
+      "src": "./photos/photo-26.jpg",
+      "title": "晚风序曲",
+      "date": "晚风序曲",
+      "caption": "披着长风衣坐在暖灯台阶上，夜风轻拂，每一帧都像法式电影"
+    }
+  ]
+}
