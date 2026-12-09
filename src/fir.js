@@ -274,17 +274,17 @@ export function makeFir(cfg = TREE_CONFIG) {
 
         // Starburst galaxy nebula scatter
         float scatterEase = smoothstep(0.0, 1.0, uScatter);
-        float orbitSpeed = uTime * (0.14 + randA * 0.12 + uChorus * 0.16) * scatterEase + uPreCharge * 0.65 * scatterEase;
+        float orbitSpeed = uTime * (0.14 + randA * 0.12 + uChorus * 0.22) * scatterEase + uPreCharge * 1.15 * scatterEase;
         float co = cos(orbitSpeed);
         float so = sin(orbitSpeed);
         vec3 orbitedScatter = vec3(
           aScatter.x * co - aScatter.z * so,
-          aScatter.y + sin(uTime * 1.1 + randB * 6.2831) * 0.24 * scatterEase + sin(length(aScatter.xz) * 0.55 - uTime * 2.0) * 0.58 * uChorus * scatterEase,
+          aScatter.y + sin(uTime * 1.1 + randB * 6.2831) * (0.24 + uChorus * 0.16) * scatterEase + sin(length(aScatter.xz) * 0.55 - uTime * 2.3) * 0.72 * uChorus * scatterEase,
           aScatter.x * so + aScatter.z * co
         );
-        // Pre-chorus inward gravitational charge & vertical poise
-        orbitedScatter.xz *= (1.0 - uPreCharge * 0.16 * scatterEase);
-        orbitedScatter.y += uPreCharge * 0.36 * scatterEase;
+        // Pre-chorus inward singularity contraction & vertical poise
+        orbitedScatter.xz *= (1.0 - uPreCharge * 0.28 * scatterEase);
+        orbitedScatter.y += uPreCharge * 0.52 * scatterEase;
         // Arc lift mid-transition
         float midArc = sin(scatterEase * 3.14159265);
         vec3 pos = mix(formedPos, orbitedScatter, scatterEase);
@@ -302,17 +302,20 @@ export function makeFir(cfg = TREE_CONFIG) {
         float wave = (1.0 - smoothstep(0.0, 0.16, waveDist)) * step(-0.2, uWaveProgress) * (1.0 - step(1.25, uWaveProgress));
         vWave = wave;
 
-        // Chorus supernova radial shockwave
+        // Chorus dual-crest supernova radial shockwave
         float dropProgress = 1.0 - clamp(uChorusDrop, 0.0, 1.0);
-        float dropRadius = dropProgress * 18.5;
+        float dropRadius = dropProgress * 22.0;
+        float echoRadius = max(0.0, dropRadius - 4.2);
         float rHoriz = length(pos.xz);
-        float dropWave = exp(-pow((rHoriz - dropRadius) / 2.25, 2.0)) * smoothstep(0.0, 0.14, uChorusDrop) * scatterEase;
+        float dropWave1 = exp(-pow((rHoriz - dropRadius) / 2.4, 2.0)) * smoothstep(0.0, 0.12, uChorusDrop) * scatterEase;
+        float dropWave2 = exp(-pow((rHoriz - echoRadius) / 1.9, 2.0)) * step(0.18, dropProgress) * smoothstep(0.0, 0.22, uChorusDrop) * scatterEase * 0.72;
+        float dropWave = clamp(dropWave1 + dropWave2, 0.0, 1.3);
         vDropWave = dropWave;
 
         // Subtle outward pulse during energy wave, music beat, chorus & supernova drop
         vec2 horiz = normalize(pos.xz + vec2(0.0001));
-        pos.xz += horiz * (wave * 0.09 + uAudio * 0.025 * hNorm + uChorus * 0.35 * sin(uTime * 1.9 + randA * 6.2831) * scatterEase + dropWave * 1.15);
-        pos.y += dropWave * (0.62 + randA * 0.65);
+        pos.xz += horiz * (wave * 0.09 + uAudio * 0.025 * hNorm + uChorus * 0.46 * sin(uTime * 2.2 + randA * 6.2831) * scatterEase + dropWave * 1.65);
+        pos.y += dropWave * (0.85 + randA * 0.85);
 
         vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
         vWorldPos = pos;
@@ -320,9 +323,9 @@ export function makeFir(cfg = TREE_CONFIG) {
 
         float isSparkle = step(0.88, aTraits.x);
         float baseSize = mix(18.0, 30.0, isSparkle);
-        float sizeBoost = 1.0 + wave * 0.75 + uAudio * 0.22 + scatterEase * 0.3 + uChorus * 0.36 + dropWave * 0.95 + uPreCharge * 0.25 * scatterEase;
+        float sizeBoost = 1.0 + wave * 0.75 + uAudio * 0.22 + scatterEase * 0.3 + uChorus * 0.44 + dropWave * 1.25 + uPreCharge * 0.38 * scatterEase;
         float ptSize = (baseSize * (0.72 + 0.56 * randB) * sizeBoost * uPixelRatio * reveal) / max(1.0, -mvPosition.z);
-        gl_PointSize = clamp(ptSize, 1.0, 16.0) * step(0.02, reveal);
+        gl_PointSize = clamp(ptSize, 1.0, 18.0) * step(0.02, reveal);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -423,13 +426,13 @@ export function makeFir(cfg = TREE_CONFIG) {
         // Pre-chorus golden-violet wind-up shimmer & supernova drop crest flash
         if (uPreCharge > 0.01) {
           vec3 chargeTint = mix(vec3(1.0, 0.86, 0.52), vec3(0.76, 0.68, 1.0), randB);
-          color = mix(color, chargeTint, uPreCharge * 0.34 * uScatter);
-          emissive += uPreCharge * 0.32 * uScatter;
+          color = mix(color, chargeTint, uPreCharge * 0.48 * uScatter);
+          emissive += uPreCharge * 0.46 * uScatter;
         }
         if (vDropWave > 0.01) {
           vec3 dropTint = mix(vec3(1.0, 0.92, 0.64), vec3(1.0, 0.46, 0.84), clamp(randA * 0.85 + 0.15 * sin(uTime * 5.0), 0.0, 1.0));
-          color = mix(color, mix(dropTint, vec3(1.0), 0.35), vDropWave * 0.88);
-          emissive += vDropWave * 1.15;
+          color = mix(color, mix(dropTint, vec3(1.0), 0.42), clamp(vDropWave * 0.85, 0.0, 1.0));
+          emissive += vDropWave * 1.35;
         }
 
         float alpha = mix(core, halo, uScatter * 0.45) * vReveal;

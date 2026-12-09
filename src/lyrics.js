@@ -72,9 +72,9 @@ export function getChorusState(playbackInfo) {
   const dropTimes = [44.0, 107.3, 133.3, 146.3];
   let preCharge = 0.0;
   for (const dtMark of dropTimes) {
-    if (t >= dtMark - 1.25 && t < dtMark) {
-      const p = (t - (dtMark - 1.25)) / 1.25;
-      preCharge = Math.max(preCharge, p * p);
+    if (t >= dtMark - 1.45 && t < dtMark) {
+      const p = (t - (dtMark - 1.45)) / 1.45;
+      preCharge = Math.max(preCharge, Math.pow(p, 1.8));
     }
   }
   if (t > 133.2 && t <= 166.5) {

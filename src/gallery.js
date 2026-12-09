@@ -435,6 +435,8 @@ function createCardShaders(texture, cardW, cardH) {
   const frameUniforms = {
     uOpacity: { value: 0 },
     uHighlight: { value: 0 },
+    uChorus: { value: 0 },
+    uDrop: { value: 0 },
     uTime: { value: 0 },
     uColorA: { value: new THREE.Color('#d8eeff') },
     uColorB: { value: new THREE.Color('#ffffff') },
@@ -458,6 +460,8 @@ function createCardShaders(texture, cardW, cardH) {
     fragmentShader: /* glsl */ `
       uniform float uOpacity;
       uniform float uHighlight;
+      uniform float uChorus;
+      uniform float uDrop;
       uniform float uTime;
       uniform vec3 uColorA;
       uniform vec3 uColorB;
@@ -479,16 +483,18 @@ function createCardShaders(texture, cardW, cardH) {
         float cornerX = step(halfB.x - 0.16, abs(p.x));
         float cornerY = step(halfB.y - 0.16, abs(p.y));
         float isCorner = cornerX * cornerY;
-        float bracket = isCorner * exp(-abs(d + 0.008) * 190.0) * 1.45;
+        float bracket = isCorner * exp(-abs(d + 0.008) * 190.0) * (1.45 + uChorus * 0.45);
 
         float angle = atan(p.y, p.x);
-        float sweep = 0.65 + 0.35 * sin(angle * 2.0 - uTime * 2.4);
+        float sweep = 0.65 + 0.35 * sin(angle * (2.0 + uChorus * 2.0) - uTime * (2.4 + uChorus * 1.4));
 
-        float alpha = clamp(border * 0.68 + bracket, 0.0, 1.0) * uOpacity * (0.68 + uHighlight * 0.65);
+        float alpha = clamp(border * (0.68 + uChorus * 0.24) + bracket, 0.0, 1.0) * uOpacity * (0.68 + uHighlight * 0.65 + uDrop * 0.5);
         if (alpha < 0.01) discard;
 
-        vec3 col = mix(uColorA, uColorB, sweep * 0.6 + uHighlight * 0.4);
-        gl_FragColor = vec4(col * (1.05 + uHighlight * 0.95), alpha);
+        vec3 baseCol = mix(uColorA, uColorB, sweep * 0.6 + uHighlight * 0.4);
+        vec3 chorusCol = mix(vec3(1.0, 0.85, 0.54), vec3(1.0, 0.48, 0.82), 0.5 + 0.5 * sin(angle * 3.0 - uTime * 2.8));
+        vec3 col = mix(baseCol, chorusCol, clamp(uChorus * 0.52 + uDrop * 0.5, 0.0, 0.88));
+        gl_FragColor = vec4(col * (1.05 + uHighlight * 0.95 + uChorus * 0.28 + uDrop * 0.6), alpha);
       }
     `,
   });
@@ -854,10 +860,10 @@ export function createPhotoGallery(scene, camera, opts = {}) {
         pos.x = side * (uEdgeX + sin(uTime * 2.2 + aMeta.z) * 0.11 + lifePhase * 0.14);
         pos.y += lifePhase * 0.72 - 0.18;
         float env = smoothstep(0.0, 0.18, lifePhase) * (1.0 - smoothstep(0.72, 1.0, lifePhase));
-        vAlpha = uOpacity * env * (0.42 + 0.24 * sin(uTime * 4.5 + aMeta.z));
+        vAlpha = uOpacity * env * (0.56 + 0.32 * sin(uTime * 4.5 + aMeta.z));
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((24.0 + 18.0 * aMeta.y) * (1.0 + uBeat * 0.25) * uPixelRatio / max(1.0, -mv.z), 0.0, 13.5) * step(0.01, vAlpha);
+        gl_PointSize = clamp((28.0 + 22.0 * aMeta.y) * (1.0 + uBeat * 0.35) * uPixelRatio / max(1.0, -mv.z), 0.0, 16.0) * step(0.01, vAlpha);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -911,6 +917,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
   let syncedLineIndex = -1;
   let lyricCycleEnded = false;
   let photoCycleDone = false;
+  let ringSpinPhase = 0;
 
   let heroIndex = 0;
   let nextSequentialIdx = 0;
@@ -1141,8 +1148,8 @@ export function createPhotoGallery(scene, camera, opts = {}) {
 
   function computeSlotWorldPos(slot, time, scatterMix, ringRadius) {
     const ringGrp = slot.ringIdx === 0 ? ring1Group : ring2Group;
-    const speed = slot.ringIdx === 0 ? ring1Tilt.speed : ring2Tilt.speed;
-    const angle = slot.baseAngle + time * speed;
+    const speedRatio = slot.ringIdx === 0 ? 1.0 : ring2Tilt.speed / ring1Tilt.speed;
+    const angle = slot.baseAngle + ringSpinPhase * speedRatio;
     const r = ringRadius * (0.25 + 0.75 * scatterMix);
 
     slotPos.set(
@@ -1277,6 +1284,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     syncedLineIndex = -1;
     lyricCycleEnded = false;
     photoCycleDone = false;
+    ringSpinPhase = 0;
     activeEnterDur = ENTER_DUR;
     activeRetractDur = RETRACT_DUR;
     preferredRing = 0;
@@ -1293,7 +1301,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     clearTrail();
   }
 
-  function update(dt, time, scatterMix, theme, audioBass = 0, audioBeat = 0, syncInfo = null, chorusMix = 0) {
+  function update(dt, time, scatterMix, theme, audioBass = 0, audioBeat = 0, syncInfo = null, chorusMix = 0, preChargeMix = 0, chorusDrop = 0) {
     for (let i = 0; i < TRAIL_LEN; i++) {
       if (trailLife[i] > 0) {
         trailLife[i] = Math.max(0, trailLife[i] - dt * 1.25);
@@ -1301,20 +1309,28 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     }
 
     const isPortrait = camera.aspect < 1.0;
-    const ringRadius = isPortrait ? 3.15 : 4.55;
+    const baseRadius = isPortrait ? 3.15 : 4.55;
+    const breathFactor =
+      1.0 -
+      preChargeMix * 0.14 +
+      Math.sin(chorusDrop * Math.PI) * 0.18 +
+      chorusMix * audioBeat * 0.035;
+    const ringRadius = baseRadius * breathFactor;
     const activeRadius = ringRadius * (0.25 + 0.75 * scatterMix);
+    const spinMul = 1.0 + Math.min(1.2, chorusMix) * 0.45 + preChargeMix * 0.85 + chorusDrop * 1.6;
+    ringSpinPhase += dt * ring1Tilt.speed * spinMul;
 
     // Update dual intersecting orbital rings & dust
     const visible = scatterMix > 0.015;
     ring1Group.visible = visible;
     ring2Group.visible = visible;
-    ringSharedUniforms.uOpacity.value = scatterMix;
+    ringSharedUniforms.uOpacity.value = Math.min(1.0, scatterMix * (1.0 + chorusDrop * 0.3));
     ringSharedUniforms.uTime.value = time;
 
     ring1Group.scale.setScalar(activeRadius);
     ring2Group.scale.setScalar(activeRadius);
-    ring1Group.rotation.y = time * ring1Tilt.speed;
-    ring2Group.rotation.y = time * ring2Tilt.speed;
+    ring1Group.rotation.y = ringSpinPhase;
+    ring2Group.rotation.y = ringSpinPhase * (ring2Tilt.speed / ring1Tilt.speed);
 
     if (slots.length === 0 || !visible) {
       for (const s of slots) s.group.visible = false;
@@ -1486,6 +1502,8 @@ export function createPhotoGallery(scene, camera, opts = {}) {
 
       slot.photoUniforms.uTime.value = time;
       slot.frameUniforms.uTime.value = time;
+      slot.frameUniforms.uChorus.value = chorusMix;
+      slot.frameUniforms.uDrop.value = chorusDrop;
       if (isHero) {
         tmpColorA.copy(theme.ribbonA).lerp(slot.colorA, 0.65);
         tmpColorB.copy(theme.starColor).lerp(slot.colorB, 0.6);
@@ -1508,7 +1526,12 @@ export function createPhotoGallery(scene, camera, opts = {}) {
         slot.orbGroup.visible = true;
 
         const pulse =
-          0.85 + 0.22 * Math.sin(time * 2.8 + slot.bobPhase) + audioBass * 0.32 + audioBeat * 0.22;
+          0.85 +
+          0.22 * Math.sin(time * 2.8 + slot.bobPhase) +
+          audioBass * 0.32 +
+          audioBeat * 0.22 +
+          chorusMix * 0.14 +
+          chorusDrop * 0.45;
         slot.orbGroup.scale.setScalar(scatterMix * pulse);
         slot.diamondMesh.rotation.y = time * 1.4 + slot.bobPhase;
         slot.diamondMesh.rotation.x = time * 0.9 + slot.bobPhase;

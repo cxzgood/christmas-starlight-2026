@@ -415,6 +415,8 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
     uRibbonProgress: { value: 0 },
     uScatter: { value: 0 },
     uAudio: { value: 0 },
+    uChorus: { value: 0 },
+    uDrop: { value: 0 },
     uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
     uRibbonA: { value: new THREE.Color('#ffcf6e') },
     uRibbonB: { value: new THREE.Color('#fff2c6') },
@@ -430,6 +432,8 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
       uniform float uRibbonProgress;
       uniform float uScatter;
       uniform float uAudio;
+      uniform float uChorus;
+      uniform float uDrop;
       uniform float uPixelRatio;
 
       varying float vAlpha;
@@ -445,20 +449,21 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
 
         float reveal = smoothstep(t - 0.08, t + 0.02, uRibbonProgress);
 
-        // Gentle orbital rotation around the tree
-        float rot = uTime * (lane < 0.5 ? 0.24 : -0.18);
+        // Gentle orbital rotation around the tree (accelerates gracefully in Chorus)
+        float rot = uTime * (lane < 0.5 ? 0.24 + uChorus * 0.22 : -0.18 - uChorus * 0.16);
         float cr = cos(rot);
         float sr = sin(rot);
         vec3 pos = vec3(
           position.x * cr - position.z * sr,
-          position.y + sin(uTime * 1.8 + t * 12.0) * 0.03,
+          position.y + sin(uTime * 1.8 + t * 12.0) * (0.03 + uChorus * 0.14 * uScatter),
           position.x * sr + position.z * cr
         );
 
-        // Expand outward slightly when scattered
+        // Expand outward slightly when scattered & surge on Chorus Drop
         vec2 radialDir = normalize(pos.xz + vec2(0.0001));
-        pos.xz += radialDir * uScatter * (3.5 + randA * 3.0);
-        pos.y += uScatter * (randB - 0.3) * 2.5;
+        float dropBurst = sin(clamp(uDrop, 0.0, 1.0) * 3.14159265) * (1.2 + randA * 2.2) * uScatter;
+        pos.xz += radialDir * (uScatter * (3.5 + randA * 3.0) + dropBurst);
+        pos.y += uScatter * (randB - 0.3) * 2.5 + uChorus * sin(t * 14.0 - uTime * 3.2) * 0.55 * uScatter;
 
         // Traveling comet pulse along the spiral
         float headT = fract(uTime * 0.22 + lane * 0.5);
@@ -470,14 +475,16 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
         gl_Position = projectionMatrix * mv;
 
         float laneFade = lane < 0.5 ? 0.85 : 0.45;
-        vAlpha = reveal * laneFade * (0.55 + 0.45 * randA + comet * 0.85 + uAudio * 0.35);
+        vAlpha = reveal * laneFade * (0.55 + 0.45 * randA + comet * 0.85 + uAudio * 0.35 + uChorus * 0.32 + uDrop * 0.55);
 
         float baseSz = lane < 0.5 ? 24.0 : 16.0;
-        float sz = (baseSz * (0.6 + 0.7 * randB) * (1.0 + comet * 0.85 + uAudio * 0.3)) * uPixelRatio * reveal / max(1.0, -mv.z);
-        gl_PointSize = clamp(sz, 0.0, 13.0);
+        float sz = (baseSz * (0.6 + 0.7 * randB) * (1.0 + comet * 0.85 + uAudio * 0.3 + uChorus * 0.28 + uDrop * 0.65)) * uPixelRatio * reveal / max(1.0, -mv.z);
+        gl_PointSize = clamp(sz, 0.0, 16.0);
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uChorus;
+      uniform float uDrop;
       uniform vec3 uRibbonA;
       uniform vec3 uRibbonB;
       varying float vAlpha;
@@ -488,8 +495,10 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
         float glow = pow(1.0 - d * 2.0, 2.0);
-        vec3 col = mix(uRibbonA, uRibbonB, vLane * 0.7 + vComet * 0.55);
-        gl_FragColor = vec4(col * (1.05 + vComet * 0.8), glow * vAlpha * 0.6);
+        vec3 baseCol = mix(uRibbonA, uRibbonB, vLane * 0.7 + vComet * 0.55);
+        vec3 chorusCol = mix(vec3(1.0, 0.86, 0.54), vec3(1.0, 0.52, 0.80), vLane);
+        vec3 col = mix(baseCol, chorusCol, clamp(uChorus * 0.45 + uDrop * 0.55, 0.0, 0.85));
+        gl_FragColor = vec4(col * (1.05 + vComet * 0.8 + uChorus * 0.25 + uDrop * 0.55), glow * vAlpha * 0.65);
       }
     `,
   });
@@ -584,6 +593,8 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
     uProgress: { value: 0 },
     uScatter: { value: 0 },
     uAudio: { value: 0 },
+    uChorus: { value: 0 },
+    uDrop: { value: 0 },
     uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
     uColor: { value: new THREE.Color('#ffe59e') },
   };
@@ -598,26 +609,30 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
       uniform float uProgress;
       uniform float uScatter;
       uniform float uAudio;
+      uniform float uChorus;
+      uniform float uDrop;
       uniform float uPixelRatio;
       varying float vAlpha;
       varying float vWarmth;
       void main() {
         float reveal = smoothstep(aMeta.x - 0.04, aMeta.x + 0.08, uProgress);
-        float twinkle = 0.45 + 0.55 * sin(uTime * (2.4 + aMeta.z * 2.8) + aMeta.y);
+        float twinkle = 0.45 + 0.55 * sin(uTime * (2.4 + aMeta.z * 2.8 + uChorus * 1.4) + aMeta.y);
         vWarmth = aMeta.z;
 
         vec3 pos = position;
         vec2 dir = normalize(pos.xz + vec2(0.0001));
-        pos.xz += dir * uScatter * (3.2 + aMeta.z * 4.5);
-        pos.y += uScatter * (aMeta.z - 0.35) * 3.0;
+        float dropWave = sin(clamp(uDrop, 0.0, 1.0) * 3.14159265) * uScatter;
+        pos.xz += dir * (uScatter * (3.2 + aMeta.z * 4.5) + dropWave * (1.5 + aMeta.z * 1.8));
+        pos.y += uScatter * (aMeta.z - 0.35) * 3.0 + dropWave * 0.8;
 
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mv;
-        vAlpha = reveal * twinkle * (0.75 + uAudio * 0.55);
-        gl_PointSize = clamp((26.0 + 16.0 * aMeta.z) * (1.0 + uAudio * 0.35) * uPixelRatio * reveal / max(1.0, -mv.z), 0.0, 14.0);
+        vAlpha = reveal * twinkle * (0.75 + uAudio * 0.55 + uChorus * 0.32 + uDrop * 0.45);
+        gl_PointSize = clamp((26.0 + 16.0 * aMeta.z) * (1.0 + uAudio * 0.35 + uChorus * 0.25 + uDrop * 0.55) * uPixelRatio * reveal / max(1.0, -mv.z), 0.0, 16.0);
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uChorus;
       uniform vec3 uColor;
       varying float vAlpha;
       varying float vWarmth;
@@ -626,7 +641,8 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
         float glow = pow(1.0 - d * 2.0, 2.3);
-        vec3 col = mix(uColor, vec3(1.0, 0.98, 0.9), vWarmth * 0.5);
+        vec3 baseCol = mix(uColor, vec3(1.0, 0.98, 0.9), vWarmth * 0.5);
+        vec3 col = mix(baseCol, mix(vec3(1.0, 0.85, 0.55), vec3(1.0, 0.54, 0.82), vWarmth), clamp(uChorus * 0.4, 0.0, 0.65));
         gl_FragColor = vec4(col * 1.45, glow * vAlpha);
       }
     `,
@@ -722,12 +738,14 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
         audio,
         bass = 0,
         beat = 0,
+        chorus = 0,
+        chorusDrop = 0,
         theme,
       }
     ) {
       // Shooting-star flight along flightCurve (skims ice -> spirals up -> crowns apex)
       const clampedU = THREE.MathUtils.clamp(starU, 0, 1);
-      const starPulse = 1 + audio * 0.1 + bass * 0.16 + beat * 0.12;
+      const starPulse = 1 + audio * 0.1 + bass * 0.16 + beat * 0.12 + chorusDrop * 0.28;
       if (clampedU < 0.999) {
         flightCurve.getPointAt(clampedU, currentStarPos);
         const starS = THREE.MathUtils.lerp(1.28, 1.02, clampedU) * (1 + crownFlash * 0.32) * starPulse;
@@ -746,13 +764,13 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
 
       starCoreMat.color.copy(theme.starColor);
       starCoreMat.emissive.copy(theme.starColor);
-      starCoreMat.emissiveIntensity = 1.35 + crownFlash * 1.4 + audio * 0.6 + bass * 0.9 + beat * 0.75;
+      starCoreMat.emissiveIntensity = 1.35 + crownFlash * 1.4 + audio * 0.6 + bass * 0.9 + beat * 0.75 + chorus * 0.35 + chorusDrop * 0.9;
       starFlare.material.color.copy(theme.starColor);
       starFlare.material.opacity = Math.min(
         1,
-        0.48 + crownFlash * 0.52 + 0.16 * Math.sin(time * 2.6) + audio * 0.18 + beat * 0.22
+        0.48 + crownFlash * 0.52 + 0.16 * Math.sin(time * 2.6) + audio * 0.18 + beat * 0.22 + chorus * 0.15 + chorusDrop * 0.35
       );
-      const flareScale = 2.2 + crownFlash * 2.6 + bass * 0.95 + beat * 0.85;
+      const flareScale = 2.2 + crownFlash * 2.6 + bass * 0.95 + beat * 0.85 + chorus * 0.35 + chorusDrop * 1.5;
       starFlare.scale.set(flareScale, flareScale, 1);
 
       // Update shooting-star comet tail & stardust wake
@@ -795,6 +813,8 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
       ribbonUniforms.uRibbonProgress.value = ribbonProgress;
       ribbonUniforms.uScatter.value = scatter;
       ribbonUniforms.uAudio.value = Math.min(1.6, audio + bass * 0.85 + beat * 0.55);
+      ribbonUniforms.uChorus.value = chorus;
+      ribbonUniforms.uDrop.value = chorusDrop;
       ribbonUniforms.uRibbonA.value.copy(theme.ribbonA);
       ribbonUniforms.uRibbonB.value.copy(theme.ribbonB);
 
@@ -803,6 +823,8 @@ export function createDecorations(scene, firData, cfg = TREE_CONFIG) {
       fairyUniforms.uProgress.value = progress;
       fairyUniforms.uScatter.value = scatter;
       fairyUniforms.uAudio.value = Math.min(1.6, audio + bass * 0.75 + beat * 0.45);
+      fairyUniforms.uChorus.value = chorus;
+      fairyUniforms.uDrop.value = chorusDrop;
       fairyUniforms.uColor.value.copy(theme.starColor);
 
       // Instanced 3D baubles

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU } from './common.js';
 
-const MAX_PARTICLES = 6000;
+const MAX_PARTICLES = 8500;
 
 /**
  * Real-time 3D particle fireworks with rising rockets and 4 burst shapes:
@@ -122,8 +122,8 @@ export function createFireworks(scene, onBurstAudio) {
         ];
     const colA = palette[Math.floor(Math.random() * palette.length)];
     const colB = palette[Math.floor(Math.random() * palette.length)];
-    const baseCount = type === 3 ? (grandHeart ? 340 : 210) : 190;
-    const count = golden ? Math.round(baseCount * 1.25) : baseCount;
+    const baseCount = type === 4 ? 360 : type === 3 ? (grandHeart ? 340 : 210) : 190;
+    const count = golden && type !== 4 ? Math.round(baseCount * 1.25) : baseCount;
 
     if (onBurstAudio) onBurstAudio();
 
@@ -175,6 +175,41 @@ export function createFireworks(scene, onBurstAudio) {
           vy = Math.cos(phi) * speed;
           vz = Math.sin(phi) * Math.sin(theta) * speed;
           col = theme.starColor;
+        }
+      } else if (type === 4) {
+        // NovaCrown: Outer golden-rose chrysanthemum crown + inner willow + horizontal shock ring
+        if (i < count * 0.55) {
+          const theta = Math.random() * TAU;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const speed = 4.1 + Math.random() * 1.45;
+          vx = Math.sin(phi) * Math.cos(theta) * speed;
+          vy = Math.cos(phi) * speed;
+          vz = Math.sin(phi) * Math.sin(theta) * speed;
+          col = i % 3 === 0 ? new THREE.Color('#ff88be') : new THREE.Color('#ffe088');
+          pLife = 1.75 + Math.random() * 0.85;
+          pSize = 1.15 + Math.random() * 0.75;
+        } else if (i < count * 0.80) {
+          const ang = (i / (count * 0.25)) * TAU;
+          const speed = 4.6 + (Math.random() - 0.5) * 0.4;
+          vx = Math.cos(ang) * speed;
+          vy = Math.sin(ang) * speed * 0.22;
+          vz = Math.sin(ang) * speed;
+          col = new THREE.Color('#fff6d6');
+          pLife = 1.6 + Math.random() * 0.6;
+          pGrav = 1.15;
+          pSize = 1.25;
+        } else {
+          const theta = Math.random() * TAU;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const speed = 1.8 + Math.random() * 1.2;
+          vx = Math.sin(phi) * Math.cos(theta) * speed;
+          vy = Math.cos(phi) * speed * 0.85 + 0.7;
+          vz = Math.sin(phi) * Math.sin(theta) * speed;
+          col = new THREE.Color('#ffd070');
+          pLife = 2.0 + Math.random() * 0.8;
+          pDrag = 0.945;
+          pGrav = 2.05;
+          pSize = 1.2;
         }
       } else {
         // 3D Romantic Heart (supports Grand Double-Layer Heart on double-tap!)
@@ -251,6 +286,10 @@ export function createFireworks(scene, onBurstAudio) {
   }
 
   function launchFirework(targetPos, theme, opts = {}) {
+    if (opts.instant) {
+      burst(targetPos, theme, opts);
+      return;
+    }
     const startX = targetPos.x + (Math.random() - 0.5) * 1.6;
     const startZ = targetPos.z + (Math.random() - 0.5) * 1.2;
     const start = new THREE.Vector3(startX, 0.2, startZ);
@@ -266,7 +305,15 @@ export function createFireworks(scene, onBurstAudio) {
     });
   }
 
-  function launchHeartFirework(targetPos, theme) {
+  function instantBurst(targetPos, theme, opts = {}) {
+    burst(targetPos, theme, opts);
+  }
+
+  function launchHeartFirework(targetPos, theme, opts = {}) {
+    if (opts.instant) {
+      burst(targetPos, theme, { forcedType: 3, grandHeart: true });
+      return;
+    }
     launchFirework(targetPos, theme, { forcedType: 3, grandHeart: true, duration: 0.48 });
   }
 
@@ -290,6 +337,7 @@ export function createFireworks(scene, onBurstAudio) {
 
   return {
     launchFirework,
+    instantBurst,
     launchHeartFirework,
     launchFinaleSalvo,
     setAutoShow(enabled) {
@@ -298,7 +346,7 @@ export function createFireworks(scene, onBurstAudio) {
     isAutoShow() {
       return autoShow;
     },
-    update(dt, time, canAutoShow, theme, audioBands = null) {
+    update(dt, time, canAutoShow, theme, audioBands = null, chorusMix = 0) {
       // Trigger queued finale celebratory fireworks
       for (let i = scheduledSalvos.length - 1; i >= 0; i--) {
         const salvo = scheduledSalvos[i];
@@ -309,26 +357,36 @@ export function createFireworks(scene, onBurstAudio) {
         }
       }
 
-      // Auto firework show behind the tree (dynamically synced to musical energy & beat)
+      // Auto firework show behind the tree (dramatically elevated during Chorus!)
       if (autoShow && canAutoShow) {
         nextAutoTime -= dt;
         const energy = audioBands ? audioBands.energy : 0;
         const bass = audioBands ? audioBands.bass : 0;
         const beat = audioBands ? audioBands.beat : 0;
-        const beatSnap = !audioBands || (nextAutoTime <= 0.65 && beat > 0.42) || nextAutoTime <= -0.5;
+        const isChorusNow = chorusMix > 0.35;
+        const beatSnap = !audioBands || (nextAutoTime <= 0.65 && beat > (isChorusNow ? 0.34 : 0.42)) || nextAutoTime <= -0.5;
         if (nextAutoTime <= 0.65 && beatSnap) {
-          const isQuiet = audioBands && energy < 0.20 && bass < 0.26;
-          const isEnergetic = audioBands && (bass > 0.38 || energy > 0.34);
-          nextAutoTime = isQuiet
-            ? 3.8 + Math.random() * 1.4
-            : isEnergetic
-              ? 1.5 + Math.random() * 1.0
-              : 2.3 + Math.random() * 1.6;
+          const isQuiet = !isChorusNow && audioBands && energy < 0.20 && bass < 0.26;
+          const isEnergetic = isChorusNow || (audioBands && (bass > 0.38 || energy > 0.34));
+          nextAutoTime = isChorusNow
+            ? 1.05 + Math.random() * 0.65
+            : isQuiet
+              ? 3.8 + Math.random() * 1.4
+              : isEnergetic
+                ? 1.5 + Math.random() * 1.0
+                : 2.3 + Math.random() * 1.6;
           const side = Math.random() > 0.5 ? 1 : -1;
           const tx = side * (3.2 + Math.random() * 5.2);
           const ty = 5.4 + Math.random() * 3.6;
           const tz = -4.5 - Math.random() * 6.5;
-          launchFirework(new THREE.Vector3(tx, ty, tz), theme);
+          const roll = isChorusNow ? Math.random() : 1.0;
+          if (roll < 0.24) {
+            launchFirework(new THREE.Vector3(tx, ty, tz), theme, { forcedType: 4, golden: true });
+          } else if (roll < 0.38) {
+            launchHeartFirework(new THREE.Vector3(tx * 0.72, ty + 0.5, tz));
+          } else {
+            launchFirework(new THREE.Vector3(tx, ty, tz), theme, { golden: isChorusNow && roll < 0.72 });
+          }
         }
       }
 

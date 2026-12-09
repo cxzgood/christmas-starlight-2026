@@ -425,6 +425,8 @@ export function createEnvironment(scene, opts = {}) {
     uStarReflect: { value: 0 },
     uScatter: { value: 0 },
     uAudio: { value: 0 },
+    uChorus: { value: 0 },
+    uChorusDrop: { value: 0 },
     uRipples: {
       value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -100, 0)),
     },
@@ -452,6 +454,8 @@ export function createEnvironment(scene, opts = {}) {
       uniform float uStarReflect;
       uniform float uScatter;
       uniform float uAudio;
+      uniform float uChorus;
+      uniform float uChorusDrop;
       uniform vec4 uRipples[6];
       varying vec3 vPos;
       void main() {
@@ -509,6 +513,18 @@ export function createEnvironment(scene, opts = {}) {
         }
 
         vec3 col = base + auroraRefl + treePoolRefl + giftRefl + starReflCol + iceRippleCol + mix(uRingColor, uAccentColor, 0.45) * centerGlow * 0.22;
+        if (uChorus > 0.01) {
+          float angIce = atan(vPos.z, vPos.x);
+          float chorusBand = exp(-abs(d - (6.5 + sin(angIce * 3.0 + uTime * 1.4) * 1.8)) * 0.28);
+          vec3 chorusIceCol = mix(vec3(1.0, 0.82, 0.48), vec3(1.0, 0.44, 0.78), 0.5 + 0.5 * sin(uTime * 1.6 + d * 0.25));
+          col += chorusIceCol * chorusBand * clamp(uChorus, 0.0, 1.25) * 0.22;
+        }
+        if (uChorusDrop > 0.01) {
+          float dropProg = 1.0 - clamp(uChorusDrop, 0.0, 1.0);
+          float dropIceR = dropProg * 34.0;
+          float iceWave = exp(-pow((d - dropIceR) / 1.85, 2.0)) * smoothstep(0.0, 0.12, uChorusDrop) * pow(clamp(uChorusDrop, 0.0, 1.0), 0.75);
+          col += mix(vec3(1.0, 0.90, 0.62), vec3(1.0, 0.50, 0.82), 0.4) * iceWave * 0.62;
+        }
         float alpha = max(1.0 - smoothstep(12.0, 46.0, d), clamp(rippleEnergy, 0.0, 0.92));
         gl_FragColor = vec4(col, alpha);
       }
@@ -562,6 +578,7 @@ export function createEnvironment(scene, opts = {}) {
     uWave: { value: -1.0 },
     uAudio: { value: 0 },
     uChorus: { value: 0 },
+    uDrop: { value: 0 },
     uPixelRatio: { value: dpr },
     uRingColor: { value: new THREE.Color('#e8e4ff') },
     uAccentColor: { value: new THREE.Color('#ffcf6e') },
@@ -580,6 +597,7 @@ export function createEnvironment(scene, opts = {}) {
       uniform float uWave;
       uniform float uAudio;
       uniform float uChorus;
+      uniform float uDrop;
       uniform float uPixelRatio;
 
       varying float vAlpha;
@@ -598,8 +616,8 @@ export function createEnvironment(scene, opts = {}) {
         float outerReveal = smoothstep(radNorm - 0.12, radNorm + 0.08, uExpand * 1.15);
         float vis = max(innerRing * uReveal, outerReveal * uReveal);
 
-        // Rotate slowly
-        float rot = uTime * (0.14 - radNorm * 0.06);
+        // Rotate smoothly (accelerates with Chorus shimmer)
+        float rot = uTime * (0.14 + clamp(uChorus, 0.0, 1.2) * 0.12 - radNorm * 0.06);
         float cr = cos(rot);
         float sr = sin(rot);
         vec3 pos = vec3(
@@ -608,18 +626,19 @@ export function createEnvironment(scene, opts = {}) {
           position.x * sr + position.z * cr
         );
 
-        // Subtle wave ripple from tree base click & Chorus concentric sonic swell
+        // Subtle wave ripple from tree base click, Chorus sonic swell & Drop ring surge
         float ripple = (1.0 - smoothstep(0.0, 0.18, abs(radNorm - uWave))) * step(0.0, uWave) * (1.0 - step(1.2, uWave));
-        pos.y += ripple * 0.16 + sin(uTime * 1.6 + radNorm * 8.0) * 0.015 + sin(radNorm * 16.0 - uTime * 3.8) * 0.22 * uChorus;
+        float dropSweep = exp(-pow((radNorm - (1.0 - clamp(uDrop, 0.0, 1.0)) * 1.15) / 0.14, 2.0)) * smoothstep(0.0, 0.12, uDrop);
+        pos.y += ripple * 0.16 + sin(uTime * 1.6 + radNorm * 8.0) * 0.015 + sin(radNorm * 16.0 - uTime * 3.8) * 0.26 * uChorus + dropSweep * 0.45;
 
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mv;
 
         float twinkle = 0.65 + 0.35 * sin(uTime * 2.5 + rand * 6.2831);
-        vAlpha = vis * (0.35 + 0.65 * isBright) * twinkle * (1.0 + ripple * 0.9 + uAudio * 0.35) * (1.0 + uChorus * 0.55);
+        vAlpha = vis * (0.35 + 0.65 * isBright) * twinkle * (1.0 + ripple * 0.9 + uAudio * 0.35 + dropSweep * 1.4) * (1.0 + uChorus * 0.65);
 
-        float sz = mix(15.0, 30.0, isBright) * (0.65 + 0.55 * rand) * (1.0 + ripple * 0.8 + uChorus * 0.25);
-        gl_PointSize = clamp(sz * uPixelRatio * vis / max(1.0, -mv.z), 0.0, 12.0);
+        float sz = mix(15.0, 30.0, isBright) * (0.65 + 0.55 * rand) * (1.0 + ripple * 0.8 + uChorus * 0.3 + dropSweep * 0.9);
+        gl_PointSize = clamp(sz * uPixelRatio * vis / max(1.0, -mv.z), 0.0, 14.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -1081,8 +1100,8 @@ export function createEnvironment(scene, opts = {}) {
   chorusDustPoints.visible = false;
   group.add(chorusDustPoints);
 
-  // 11. Chorus Sweeping Shooting Meteors (6 multi-point streaks across sky dome)
-  const METEOR_COUNT = 6;
+  // 11. Chorus Sweeping Shooting Meteors (10 multi-point streaks across sky dome)
+  const METEOR_COUNT = 10;
   const METEOR_TAIL = 14;
   const meteorPos = new Float32Array(METEOR_COUNT * METEOR_TAIL * 3);
   const meteorMeta = new Float32Array(METEOR_COUNT * METEOR_TAIL * 2); // [tailRatio, seed]
@@ -1091,14 +1110,14 @@ export function createEnvironment(scene, opts = {}) {
     const dirSign = m % 2 === 0 ? 1 : -1;
     meteors.push({
       dirSign,
-      startX: dirSign * (-18 - r() * 14),
-      startY: 11 + r() * 8,
-      startZ: -20 - r() * 14,
-      vx: dirSign * (15 + r() * 7),
-      vy: -(4.2 + r() * 2.8),
-      vz: 2.5 + r() * 3.0,
-      period: 2.2 + (m % 3) * 0.55,
-      phase: m * 0.47,
+      startX: dirSign * (-16 - r() * 16),
+      startY: 10.5 + r() * 8.5,
+      startZ: -18 - r() * 15,
+      vx: dirSign * (16 + r() * 8),
+      vy: -(4.4 + r() * 3.0),
+      vz: 2.5 + r() * 3.2,
+      period: 1.55 + (m % 4) * 0.32,
+      phase: m * 0.34,
     });
     for (let k = 0; k < METEOR_TAIL; k++) {
       const idx = m * METEOR_TAIL + k;
@@ -1191,19 +1210,19 @@ export function createEnvironment(scene, opts = {}) {
         float trail1 = smoothstep(r1 - 0.18, r1, r) * step(r, r1) * 0.42;
         float ring2 = exp(-pow((r - r2) / 0.028, 2.0)) * step(0.02, r2);
 
-        float rays = 0.65 + 0.35 * sin(ang * 12.0 - uTime * 3.8) * cos(ang * 5.0 + uTime * 2.1);
-        float env = smoothstep(0.0, 0.08, progress) * pow(clamp(uDrop, 0.0, 1.0), 0.85) * (1.0 - smoothstep(0.86, 1.0, r));
+        float rays = 0.60 + 0.40 * sin(ang * 16.0 - uTime * 4.4) * cos(ang * 6.0 + uTime * 2.5);
+        float env = smoothstep(0.0, 0.08, progress) * pow(clamp(uDrop, 0.0, 1.0), 0.78) * (1.0 - smoothstep(0.86, 1.0, r));
 
         vec3 gold = vec3(1.0, 0.88, 0.56);
         vec3 rose = vec3(1.0, 0.48, 0.80);
         vec3 diamond = vec3(0.86, 0.96, 1.0);
 
-        vec3 col1 = mix(gold, diamond, 0.38 * rays) * (ring1 * (1.15 + 0.45 * rays) + trail1);
-        vec3 col2 = rose * ring2 * 0.85;
+        vec3 col1 = mix(gold, diamond, 0.42 * rays) * (ring1 * (1.28 + 0.55 * rays) + trail1);
+        vec3 col2 = rose * ring2 * 1.05;
         vec3 finalCol = (col1 + col2) * env;
-        float alpha = clamp((ring1 * 0.95 + trail1 * 0.55 + ring2 * 0.65) * env, 0.0, 1.0);
+        float alpha = clamp((ring1 * 1.0 + trail1 * 0.62 + ring2 * 0.75) * env, 0.0, 1.0);
         if (alpha < 0.01) discard;
-        gl_FragColor = vec4(finalCol * 1.45, alpha);
+        gl_FragColor = vec4(finalCol * 1.55, alpha);
       }
     `,
   });
@@ -1213,10 +1232,68 @@ export function createEnvironment(scene, opts = {}) {
   chorusShockMesh.visible = false;
   group.add(chorusShockMesh);
 
+  // 13. Billboarded 3D Vertical Starburst Portal Halo & God-Ray Beams (Chorus Drop Climax)
+  const chorusPortalUniforms = {
+    uTime: { value: 0 },
+    uDrop: { value: 0 },
+  };
+  const chorusPortalGeo = new THREE.PlaneGeometry(44, 44);
+  const chorusPortalMat = new THREE.ShaderMaterial({
+    uniforms: chorusPortalUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uDrop;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+
+        float ang = atan(p.y, p.x);
+        float progress = 1.0 - clamp(uDrop, 0.0, 1.0);
+        float dropEnv = smoothstep(0.0, 0.09, progress) * pow(clamp(uDrop, 0.0, 1.0), 0.72) * (1.0 - smoothstep(0.82, 1.0, r));
+
+        // 16 rotating anamorphic starburst god-ray beams + soft flare core
+        float beamsMain = pow(max(0.0, cos(ang * 8.0 + uTime * 2.2)), 5.0);
+        float beamsSub = pow(max(0.0, sin(ang * 12.0 - uTime * 3.1)), 6.0) * 0.65;
+        float rayFade = (1.0 - smoothstep(0.05, 0.96, r)) * exp(-r * 1.45);
+        float portalRing = exp(-pow((r - (0.08 + pow(progress, 0.72) * 0.85)) / 0.042, 2.0));
+        float echoHalo = exp(-pow((r - max(0.0, pow(progress, 0.72) * 0.85 - 0.10)) / 0.036, 2.0)) * step(0.14, progress);
+
+        vec3 gold = vec3(1.0, 0.86, 0.52);
+        vec3 rose = vec3(1.0, 0.48, 0.80);
+        vec3 ice = vec3(0.74, 0.92, 1.0);
+
+        vec3 col = mix(gold, ice, 0.35) * (beamsMain + beamsSub) * rayFade * 1.25
+          + mix(gold, rose, 0.38) * portalRing * 1.15
+          + rose * echoHalo * 0.85;
+        float alpha = clamp(((beamsMain + beamsSub) * rayFade * 0.62 + portalRing * 0.72 + echoHalo * 0.55) * dropEnv, 0.0, 1.0);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col * dropEnv, alpha);
+      }
+    `,
+  });
+  const chorusPortalMesh = new THREE.Mesh(chorusPortalGeo, chorusPortalMat);
+  chorusPortalMesh.position.set(0, 3.4, -3.6);
+  chorusPortalMesh.frustumCulled = false;
+  chorusPortalMesh.visible = false;
+  group.add(chorusPortalMesh);
+
   return {
     spawnIceRipple,
     getFloorMesh: () => floorMesh,
-    update(time, { progress, ringExpand, ringWave, audio, bass = 0, scatter = 0, chorus = 0, chorusDrop = 0, snowIntensity, theme, auroraWeights = [1, 0, 0, 0, 0], starPos, starReflect = 0 }) {
+    update(time, { progress, ringExpand, ringWave, audio, bass = 0, scatter = 0, chorus = 0, chorusDrop = 0, snowIntensity, theme, auroraWeights = [1, 0, 0, 0, 0], starPos, starReflect = 0, cameraQuat = null }) {
       const dt = lastTime > 0 ? Math.min(0.05, Math.max(0.001, time - lastTime)) : 0.016;
       lastTime = time;
 
@@ -1271,6 +1348,8 @@ export function createEnvironment(scene, opts = {}) {
       floorUniforms.uProgress.value = progress;
       floorUniforms.uScatter.value = scatter;
       floorUniforms.uAudio.value = audio + bass * 0.7;
+      floorUniforms.uChorus.value = chorus;
+      floorUniforms.uChorusDrop.value = chorusDrop;
       floorUniforms.uRingColor.value.copy(theme.groundRing);
       floorUniforms.uAccentColor.value.copy(theme.ribbonA);
       floorUniforms.uAuroraA.value.copy(theme.auroraA);
@@ -1284,7 +1363,8 @@ export function createEnvironment(scene, opts = {}) {
       ringUniforms.uExpand.value = ringExpand;
       ringUniforms.uWave.value = ringWave;
       ringUniforms.uAudio.value = audio;
-      ringUniforms.uChorus.value = chorus + chorusDrop * 0.75;
+      ringUniforms.uChorus.value = chorus + chorusDrop * 0.85;
+      ringUniforms.uDrop.value = chorusDrop;
       ringUniforms.uRingColor.value.copy(theme.groundRing);
       ringUniforms.uAccentColor.value.copy(theme.ribbonA);
 
@@ -1303,6 +1383,13 @@ export function createEnvironment(scene, opts = {}) {
       if (chorusShockMesh.visible) {
         chorusShockUniforms.uTime.value = time;
         chorusShockUniforms.uDrop.value = chorusDrop;
+      }
+
+      chorusPortalMesh.visible = chorusDrop > 0.01;
+      if (chorusPortalMesh.visible) {
+        chorusPortalUniforms.uTime.value = time;
+        chorusPortalUniforms.uDrop.value = chorusDrop;
+        if (cameraQuat) chorusPortalMesh.quaternion.copy(cameraQuat);
       }
 
       meteorPoints.visible = chorus > 0.05 || chorusDrop > 0.04;
