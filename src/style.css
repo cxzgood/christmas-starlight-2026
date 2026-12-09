@@ -110,6 +110,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
+  cursor: pointer;
   background: radial-gradient(circle at 50% 42%, rgba(8, 17, 38, 0.44), rgba(2, 5, 14, 0.78));
   backdrop-filter: blur(10px) saturate(125%);
   -webkit-backdrop-filter: blur(10px) saturate(125%);
@@ -1729,4 +1730,24 @@ body.pure-mode #bgm-panel {
   #hint-toast {
     display: none;
   }
+}
+
+/* OS-level Fullscreen Cinema Immersion */
+html:fullscreen,
+body:fullscreen,
+html:-webkit-full-screen,
+body:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  background: #020510;
+}
+
+body.cursor-idle,
+body.cursor-idle #scene {
+  cursor: none !important;
+}
+
+body.pure-mode.experience-started.is-fullscreen.cursor-idle #visitor-bar.collapsed {
+  opacity: 0.08;
+  transition: opacity 0.6s ease;
 }

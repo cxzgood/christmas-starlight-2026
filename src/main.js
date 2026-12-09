@@ -701,6 +701,8 @@ btnSnow?.addEventListener('click', () => {
 });
 
 const btnPure = document.getElementById('btn-pure');
+const btnFullscreen = document.getElementById('btn-fullscreen');
+const btnMiniFullscreen = document.getElementById('btn-mini-fullscreen');
 const visitorBar = document.getElementById('visitor-bar');
 const btnVisitorToggle = document.getElementById('btn-visitor-toggle');
 const btnMiniMenu = document.getElementById('btn-mini-menu');
@@ -882,11 +884,148 @@ function togglePureMode() {
   const isPure = document.body.classList.toggle('pure-mode');
   if (isPure) {
     bgmPanel?.classList.add('hidden');
+    scheduleCursorIdleHide();
+  } else {
+    clearCursorIdle();
   }
 }
 btnPure?.addEventListener('click', togglePureMode);
 btnMiniMenu?.addEventListener('click', togglePureMode);
 btnMiniMusic?.addEventListener('click', () => musicBox.toggle());
+
+// OS-level Fullscreen Cinema Immersion & Idle Cursor Auto-Hide
+function isFullscreenSupported() {
+  const el = document.documentElement;
+  return Boolean(
+    document.fullscreenEnabled ||
+      document.webkitFullscreenEnabled ||
+      el.requestFullscreen ||
+      el.webkitRequestFullscreen ||
+      el.msRequestFullscreen
+  );
+}
+
+function isInFullscreen() {
+  return Boolean(
+    document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement
+  );
+}
+
+function enterImmersiveFullscreen() {
+  if (!isFullscreenSupported() || isInFullscreen()) return;
+  const el = document.documentElement;
+  try {
+    if (el.requestFullscreen) {
+      const p = el.requestFullscreen({ navigationUI: 'hide' });
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    } else if (el.msRequestFullscreen) {
+      el.msRequestFullscreen();
+    }
+  } catch {
+    // Ignore browser rejection if user gesture is missing
+  }
+}
+
+function exitImmersiveFullscreen() {
+  if (!isInFullscreen()) return;
+  try {
+    if (document.exitFullscreen) {
+      const p = document.exitFullscreen();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    } else if (document.msExitFullscreen) {
+      document.msExitFullscreen();
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+function toggleFullscreen() {
+  if (isInFullscreen()) {
+    exitImmersiveFullscreen();
+  } else {
+    enterImmersiveFullscreen();
+  }
+}
+
+let cursorIdleTimer = null;
+function isAnyPanelOpen() {
+  return (
+    (modal && !modal.classList.contains('hidden')) ||
+    (photosModal && !photosModal.classList.contains('hidden')) ||
+    (finaleModal && !finaleModal.classList.contains('hidden')) ||
+    (bgmPanel && !bgmPanel.classList.contains('hidden'))
+  );
+}
+
+function clearCursorIdle() {
+  document.body.classList.remove('cursor-idle');
+  if (cursorIdleTimer) {
+    clearTimeout(cursorIdleTimer);
+    cursorIdleTimer = null;
+  }
+}
+
+function scheduleCursorIdleHide() {
+  clearCursorIdle();
+  if (!isInFullscreen() || !document.body.classList.contains('pure-mode')) return;
+  cursorIdleTimer = setTimeout(() => {
+    cursorIdleTimer = null;
+    if (
+      isInFullscreen() &&
+      document.body.classList.contains('pure-mode') &&
+      !isAnyPanelOpen()
+    ) {
+      document.body.classList.add('cursor-idle');
+    }
+  }, 2800);
+}
+
+function syncFullscreenUI() {
+  const fs = isInFullscreen();
+  document.body.classList.toggle('is-fullscreen', fs);
+  btnFullscreen?.classList.toggle('active', fs);
+  btnMiniFullscreen?.classList.toggle('active', fs);
+  const labelText = fs ? '退出全屏' : '全屏';
+  const dockLabel = btnFullscreen?.querySelector('.label');
+  const miniLabel = btnMiniFullscreen?.querySelector('.visitor-label');
+  if (dockLabel) dockLabel.textContent = labelText;
+  if (miniLabel) miniLabel.textContent = labelText;
+  if (fs) {
+    scheduleCursorIdleHide();
+  } else {
+    clearCursorIdle();
+  }
+}
+
+if (!isFullscreenSupported()) {
+  if (btnFullscreen) btnFullscreen.style.display = 'none';
+  if (btnMiniFullscreen) btnMiniFullscreen.style.display = 'none';
+} else {
+  btnFullscreen?.addEventListener('click', toggleFullscreen);
+  btnMiniFullscreen?.addEventListener('click', toggleFullscreen);
+}
+
+['pointermove', 'pointerdown', 'keydown'].forEach((evName) => {
+  window.addEventListener(
+    evName,
+    () => {
+      if (isInFullscreen()) {
+        scheduleCursorIdleHide();
+      } else if (document.body.classList.contains('cursor-idle')) {
+        clearCursorIdle();
+      }
+    },
+    { passive: true }
+  );
+});
 
 // Personalization (Greeting + Opening Envelope + Finale Christmas Letter)
 const GIFT_STORAGE_KEY = 'christmas-tree-gift-v1';
@@ -1031,6 +1170,7 @@ function toggleParallax() {
 btnParallax?.addEventListener('click', toggleParallax);
 
 btnUnsealGift?.addEventListener('click', unsealGiftExperience);
+introCurtain?.addEventListener('click', unsealGiftExperience);
 
 function unsealGiftExperience() {
   if (experienceStarted) return;
@@ -1041,15 +1181,16 @@ function unsealGiftExperience() {
   introPhase = 'intro';
   showcaseElapsed = 0;
 
+  enterImmersiveFullscreen();
   musicBox.play();
   musicBox.triggerChime('scatter');
   requestGyroPermission();
 
-  setVisitorCollapsed(false);
-  if (visitorAutoHideTimer) clearTimeout(visitorAutoHideTimer);
-  visitorAutoHideTimer = setTimeout(() => {
-    setVisitorCollapsed(true);
-  }, 2800);
+  if (visitorAutoHideTimer) {
+    clearTimeout(visitorAutoHideTimer);
+    visitorAutoHideTimer = null;
+  }
+  setVisitorCollapsed(true);
 
   if (introCurtain) {
     introCurtain.classList.add('unsealing');
@@ -1059,7 +1200,7 @@ function unsealGiftExperience() {
   }
 
   setTimeout(() => hintToast?.classList.add('visible'), 1400);
-  setTimeout(() => hintToast?.classList.remove('visible'), 8200);
+  setTimeout(() => hintToast?.classList.remove('visible'), 5200);
 }
 
 // Starburst Photo Gallery Manager Modal (30 slots)
@@ -1263,13 +1404,15 @@ window.addEventListener('keydown', (e) => {
     toggleParallax();
   } else if (e.key === 'h' || e.key === 'H') {
     togglePureMode();
+  } else if (e.key === 'v' || e.key === 'V') {
+    toggleFullscreen();
   } else if (e.key === 'l' || e.key === 'L') {
     toggleLyrics();
   }
 });
 
-// Resize handling
-window.addEventListener('resize', () => {
+// Resize & Fullscreen viewport handling
+function handleViewportResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   camera.aspect = w / h;
@@ -1285,6 +1428,15 @@ window.addEventListener('resize', () => {
     controls.target.set(f.targetX, f.targetY, 0);
   }
   centerLyricLine(lastLyricIndex);
+}
+
+window.addEventListener('resize', handleViewportResize);
+['fullscreenchange', 'webkitfullscreenchange'].forEach((evName) => {
+  document.addEventListener(evName, () => {
+    syncFullscreenUI();
+    handleViewportResize();
+    requestAnimationFrame(handleViewportResize);
+  });
 });
 
 // =========================================================

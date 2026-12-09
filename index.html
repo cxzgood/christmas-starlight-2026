@@ -14,6 +14,7 @@
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>"
     />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link
       rel="stylesheet"
       href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Great+Vibes&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@300;400;600&display=swap"
@@ -48,7 +49,7 @@
               />
             </svg>
           </span>
-          <span class="wax-seal-text">轻触火漆 · 开启冬夜星辰与音乐</span>
+          <span class="wax-seal-text">轻触火漆 · 全屏开启星夜与音乐</span>
         </button>
       </div>
     </div>
@@ -167,6 +168,10 @@
           <span class="icon">💌</span>
           <span class="label">贺卡</span>
         </button>
+        <button id="btn-fullscreen" class="action-btn" title="全屏沉浸模式 (V)">
+          <span class="icon">⛶</span>
+          <span class="label">全屏</span>
+        </button>
         <button id="btn-pure" class="action-btn" title="收起控制栏 / 访客纯净模式 (H)">
           <span class="icon">👁️</span>
           <span class="label">收起</span>
@@ -186,6 +191,10 @@
         </button>
         <button id="btn-mini-letter" type="button" class="visitor-pill" title="查看圣诞贺卡">
           <span>💌</span>
+        </button>
+        <button id="btn-mini-fullscreen" type="button" class="visitor-pill" title="全屏沉浸模式 (V)">
+          <span>⛶</span>
+          <span class="visitor-label">全屏</span>
         </button>
         <button id="btn-mini-menu" type="button" class="visitor-pill" title="展开全部控制栏 (H)">
           <span>🎛️</span>
