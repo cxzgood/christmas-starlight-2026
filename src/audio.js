@@ -58,27 +58,21 @@ const BUILTIN_TRACK = {
   src: null,
 };
 
-const isIOS =
-  /iP(hone|ad|od)/i.test(navigator.userAgent) ||
+const isMobileDevice =
+  /iP(hone|ad|od)|Mobi|Android/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const useNativeAudio = isIOS || /Mobi|Android/i.test(navigator.userAgent);
 
 export function createMusicBox() {
   let ctx = null;
   let master = null;
-  let bgmGain = null;
   let reverb = null;
   let analyser = null;
   let freqData = null;
 
-  let mediaSource = null;
   let gestureRetryActive = false;
 
   const audioEl = new Audio();
-  if (!useNativeAudio) {
-    audioEl.crossOrigin = 'anonymous';
-  }
-  audioEl.preload = 'metadata';
+  audioEl.preload = isMobileDevice ? 'metadata' : 'auto';
   audioEl.playsInline = true;
   audioEl.setAttribute('playsinline', '');
   audioEl.setAttribute('webkit-playsinline', '');
@@ -127,9 +121,6 @@ export function createMusicBox() {
     master = ctx.createGain();
     master.gain.value = volume * 0.65;
 
-    bgmGain = ctx.createGain();
-    bgmGain.gain.value = volume;
-
     analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.72;
@@ -149,12 +140,6 @@ export function createMusicBox() {
     dryGain.connect(analyser);
     wetGain.connect(analyser);
 
-    if (!useNativeAudio) {
-      mediaSource = ctx.createMediaElementSource(audioEl);
-      mediaSource.connect(bgmGain);
-      bgmGain.connect(analyser);
-    }
-
     analyser.connect(ctx.destination);
   }
 
@@ -169,6 +154,7 @@ export function createMusicBox() {
     gestureRetryActive = true;
     window.addEventListener('pointerdown', handleGestureRetry, { once: true, passive: true });
     window.addEventListener('touchstart', handleGestureRetry, { once: true, passive: true });
+    window.addEventListener('keydown', handleGestureRetry, { once: true });
   }
 
   function clearGestureRetry() {
@@ -176,6 +162,7 @@ export function createMusicBox() {
     gestureRetryActive = false;
     window.removeEventListener('pointerdown', handleGestureRetry);
     window.removeEventListener('touchstart', handleGestureRetry);
+    window.removeEventListener('keydown', handleGestureRetry);
   }
 
   audioEl.addEventListener('ended', () => {
@@ -283,19 +270,14 @@ export function createMusicBox() {
         audioEl.pause();
         audioEl.src = track.src;
       }
+      audioEl.muted = false;
       audioEl.volume = volume;
-      // Trigger play() synchronously inside the tap gesture before any await/AudioContext setup
-      const playPromise = audioEl.play();
-      let resumePromise = Promise.resolve();
-      if (!useNativeAudio) {
-        ensureContext();
-        resumePromise = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
-      }
+      // Trigger direct native HTML5 audio playback synchronously without routing through AudioContext
       try {
-        await Promise.all([resumePromise, playPromise]);
+        await audioEl.play();
         clearGestureRetry();
       } catch {
-        // Fallback smoothly if file fails to decode or mobile browser blocks playback
+        // Fallback smoothly if browser blocks autoplay or file fails to decode
         playing = false;
         registerGestureRetry();
       }
@@ -351,7 +333,6 @@ export function createMusicBox() {
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, Number(v)));
     if (master) master.gain.value = volume * 0.65;
-    if (bgmGain) bgmGain.gain.value = volume;
     if (audioEl) audioEl.volume = volume;
     notify();
   }
@@ -484,7 +465,7 @@ export function createMusicBox() {
       let rawMid = 0;
       let rawAll = 0;
       const activeTrack = tracks[currentIndex] || BUILTIN_TRACK;
-      if (analyser && playing && freqData && (activeTrack.type === 'synth' || mediaSource)) {
+      if (analyser && playing && freqData && activeTrack.type === 'synth') {
         analyser.getByteFrequencyData(freqData);
         const bassBins = Math.min(7, freqData.length);
         for (let i = 0; i < bassBins; i++) rawBass += freqData[i];
@@ -498,13 +479,18 @@ export function createMusicBox() {
         const allBins = Math.min(33, freqData.length);
         for (let i = 0; i < allBins; i++) rawAll += freqData[i];
         rawAll = rawAll / (allBins * 255);
-      } else if (playing && activeTrack.type === 'audio' && !mediaSource) {
-        // Tempo-synced synthetic energy for mobile/iOS native HTML5 audio playback (~88 BPM)
+      } else if (playing && activeTrack.type === 'audio') {
+        // Tempo-synced synthetic energy for direct native HTML5 audio playback across all devices
         const songT = audioEl.currentTime || 0;
-        const beatPhase = (songT * 88) / 60;
+        const isChristmasList =
+          (activeTrack.src || '').toLowerCase().includes('christmas-list') ||
+          /christmas\s+list/i.test(activeTrack.title || '');
+        const bpm = isChristmasList ? 88 : 96;
+        const beatPhase = (songT * bpm) / 60;
         const frac = beatPhase - Math.floor(beatPhase);
         const inChorus =
-          (songT >= 43.8 && songT <= 73.2) || (songT >= 107.1 && songT <= 166.5);
+          isChristmasList &&
+          ((songT >= 43.8 && songT <= 73.2) || (songT >= 107.1 && songT <= 166.5));
         const chorusMul = inChorus ? 1.4 : 1.0;
         rawBass = Math.min(0.65, Math.exp(-frac * 4.4) * 0.42 * chorusMul);
         rawMid = Math.min(

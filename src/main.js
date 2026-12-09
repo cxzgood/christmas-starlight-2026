@@ -1181,8 +1181,8 @@ function unsealGiftExperience() {
   introPhase = 'intro';
   showcaseElapsed = 0;
 
-  enterImmersiveFullscreen();
   musicBox.play();
+  enterImmersiveFullscreen();
   musicBox.triggerChime('scatter');
   requestGyroPermission();
 
