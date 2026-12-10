@@ -357,6 +357,32 @@ function loadPhotoTexture(item, idx, isMobile = false) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      const natW = img.naturalWidth || img.width || 768;
+      const natH = img.naturalHeight || img.height || 960;
+      const aspect = natW && natH ? natW / natH : 0.8;
+      const maxEdge = isMobile ? 768 : 0;
+
+      if (maxEdge > 0 && Math.max(natW, natH) > maxEdge) {
+        const scale = maxEdge / Math.max(natW, natH);
+        const w = Math.max(2, Math.round(natW * scale));
+        const h = Math.max(2, Math.round(natH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.generateMipmaps = false;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.anisotropy = 1;
+        tex.needsUpdate = true;
+        const { colorA, colorB } = extractImagePalette(canvas);
+        resolve({ texture: tex, aspect, colorA, colorB });
+        return;
+      }
+
       const tex = new THREE.Texture(img);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.generateMipmaps = false;
@@ -364,8 +390,6 @@ function loadPhotoTexture(item, idx, isMobile = false) {
       tex.magFilter = THREE.LinearFilter;
       tex.anisotropy = isMobile ? 1 : 4;
       tex.needsUpdate = true;
-      const aspect =
-        img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0.8;
       const { colorA, colorB } = extractImagePalette(img);
       resolve({ texture: tex, aspect, colorA, colorB });
     };
@@ -902,8 +926,11 @@ export function createPhotoGallery(scene, camera, opts = {}) {
   chorusHeartGroup.add(chorusHeartParticles);
 
   let slots = [];
+  let sourceItems = [];
   let loadVersion = 0;
   let loadQueue = [];
+  let lastMobileWindowAnchor = -1;
+  let mobileActiveLoads = 0;
 
   function prioritizeSlot(idx) {
     if (idx < 0 || idx >= slots.length) return;
@@ -913,6 +940,85 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     if (pos > 0) {
       loadQueue.splice(pos, 1);
       loadQueue.unshift(idx);
+    }
+  }
+
+  async function loadSlotNow(idx, version, maxDim = 1.52) {
+    const slot = slots[idx];
+    const item = sourceItems[idx];
+    if (!slot || !item || slot.loaded || slot.loading) return;
+    slot.loading = true;
+    mobileActiveLoads++;
+    try {
+      const { texture, aspect, colorA, colorB } = await loadPhotoTexture(item, idx, isMobile);
+      if (version !== loadVersion || !slots[idx]) {
+        if (texture !== placeholderTex) texture.dispose();
+        return;
+      }
+      if (!slot.hasMeta) {
+        const clampedAspect = THREE.MathUtils.clamp(aspect || 0.8, 0.56, 1.78);
+        const cardW = clampedAspect >= 1 ? maxDim : maxDim * clampedAspect;
+        const cardH = clampedAspect >= 1 ? maxDim / clampedAspect : maxDim;
+        slot.cardW = cardW;
+        slot.cardH = cardH;
+        slot.photoMesh.scale.set(cardW, cardH, 1);
+        slot.frameMesh.scale.set(cardW + 0.09, cardH + 0.09, 1);
+        slot.photoUniforms.uAspectSize.value.set(cardW, cardH);
+        slot.frameUniforms.uFrameSize.value.set(cardW + 0.09, cardH + 0.09);
+        if (colorA) slot.colorA.copy(colorA);
+        if (colorB) slot.colorB.copy(colorB);
+        slot.hasMeta = true;
+      }
+      if (slot.texture && slot.texture !== placeholderTex && slot.texture !== texture) {
+        slot.texture.dispose();
+      }
+      slot.texture = texture;
+      slot.photoUniforms.uMap.value = texture;
+      slot.loaded = true;
+    } finally {
+      slot.loading = false;
+      mobileActiveLoads = Math.max(0, mobileActiveLoads - 1);
+      if (isMobile && version === loadVersion && lastMobileWindowAnchor >= 0) {
+        const cur = slots[lastMobileWindowAnchor];
+        if (cur && !cur.loaded && !cur.loading) {
+          syncMobileTextureWindow(lastMobileWindowAnchor);
+        }
+      }
+    }
+  }
+
+  function syncMobileTextureWindow(anchorIdx) {
+    if (!isMobile) {
+      prioritizeSlot(anchorIdx);
+      return;
+    }
+    if (slots.length === 0) return;
+    const anchor = THREE.MathUtils.clamp(anchorIdx, 0, slots.length - 1);
+    lastMobileWindowAnchor = anchor;
+    const keepStart = Math.max(0, anchor - 2);
+    const keepEnd = Math.min(slots.length - 1, anchor + 5);
+
+    for (let i = 0; i < slots.length; i++) {
+      if (i >= keepStart && i <= keepEnd) continue;
+      if (i === heroIndex) continue;
+      const slot = slots[i];
+      if (!slot || slot.loading) continue;
+      if (slot.loaded && slot.texture && slot.texture !== placeholderTex) {
+        slot.texture.dispose();
+        slot.texture = placeholderTex;
+        slot.photoUniforms.uMap.value = placeholderTex;
+        slot.loaded = false;
+      }
+    }
+
+    const prefetchOrder = [anchor, anchor + 1, anchor + 2, anchor + 3, anchor - 1, anchor + 4];
+    for (const targetIdx of prefetchOrder) {
+      if (targetIdx < 0 || targetIdx >= slots.length) continue;
+      const slot = slots[targetIdx];
+      if (!slot || slot.loaded || slot.loading) continue;
+      if (targetIdx === anchor || mobileActiveLoads < 2) {
+        loadSlotNow(targetIdx, loadVersion);
+      }
     }
   }
 
@@ -928,6 +1034,11 @@ export function createPhotoGallery(scene, camera, opts = {}) {
   let syncedLineIndex = -1;
   let lyricCycleEnded = false;
   let photoCycleDone = false;
+  let manualSummon = false;
+  let lastObservedSongTime = -1;
+  let audioStallSec = 0;
+  let waitingOutroRetract = false;
+  let lastIsLyricSync = false;
   let ringSpinPhase = 0;
 
   let heroIndex = 0;
@@ -993,6 +1104,9 @@ export function createPhotoGallery(scene, camera, opts = {}) {
   async function setPhotos(items) {
     const version = ++loadVersion;
     const list = (items || []).slice(0, MAX_PHOTO_SLOTS);
+    sourceItems = list;
+    lastMobileWindowAnchor = -1;
+    mobileActiveLoads = 0;
 
     disposeSlots();
     clearTrail();
@@ -1001,6 +1115,11 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     syncedLineIndex = -1;
     lyricCycleEnded = false;
     photoCycleDone = false;
+    manualSummon = false;
+    lastObservedSongTime = -1;
+    audioStallSec = 0;
+    waitingOutroRetract = false;
+    lastIsLyricSync = false;
     state = 'idle';
     stateTimer = 0;
     preferredRing = 0;
@@ -1069,6 +1188,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       orbGroup.add(orbSprite);
 
       const hitSphere = new THREE.Mesh(hitSphereGeo, hitSphereMat);
+      if (isMobile) hitSphere.scale.setScalar(0.72);
       hitSphere.userData.cardIndex = idx;
       orbGroup.add(hitSphere);
 
@@ -1096,6 +1216,8 @@ export function createPhotoGallery(scene, camera, opts = {}) {
         hitSphere,
         texture: placeholderTex,
         loaded: false,
+        loading: false,
+        hasMeta: false,
         cardW,
         cardH,
         photoMat,
@@ -1117,35 +1239,24 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       });
     });
 
-    // Progressive batched photo loading so opening scene renders immediately without blocking 26 requests at once
+    // Mobile uses a sliding VRAM window (around anchorIdx) to prevent WebGL memory eviction;
+    // Desktop loads all slots progressively in the background.
+    if (isMobile) {
+      loadQueue = [];
+      syncMobileTextureWindow(0);
+      return;
+    }
+
     loadQueue = list.map((_, idx) => idx);
-    const concurrency = isMobile ? 2 : 4;
+    const concurrency = 4;
 
     async function runWorker() {
       while (loadQueue.length > 0) {
         if (version !== loadVersion) return;
         const idx = loadQueue.shift();
         const slot = slots[idx];
-        if (!slot || slot.loaded) continue;
-        const { texture, aspect, colorA, colorB } = await loadPhotoTexture(list[idx], idx, isMobile);
-        if (version !== loadVersion || !slots[idx]) {
-          if (texture !== placeholderTex) texture.dispose();
-          return;
-        }
-        const clampedAspect = THREE.MathUtils.clamp(aspect || 0.8, 0.56, 1.78);
-        const cardW = clampedAspect >= 1 ? maxDim : maxDim * clampedAspect;
-        const cardH = clampedAspect >= 1 ? maxDim / clampedAspect : maxDim;
-        slot.texture = texture;
-        slot.loaded = true;
-        slot.cardW = cardW;
-        slot.cardH = cardH;
-        slot.photoMesh.scale.set(cardW, cardH, 1);
-        slot.frameMesh.scale.set(cardW + 0.09, cardH + 0.09, 1);
-        slot.photoUniforms.uMap.value = texture;
-        slot.photoUniforms.uAspectSize.value.set(cardW, cardH);
-        slot.frameUniforms.uFrameSize.value.set(cardW + 0.09, cardH + 0.09);
-        if (colorA) slot.colorA.copy(colorA);
-        if (colorB) slot.colorB.copy(colorB);
+        if (!slot || slot.loaded || slot.loading) continue;
+        await loadSlotNow(idx, version, maxDim);
       }
     }
 
@@ -1226,7 +1337,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     nextSequentialIdx++;
     preferredRing = 1 - slot.ringIdx;
     heroIndex = slot.idx;
-    prioritizeSlot(heroIndex);
+    syncMobileTextureWindow(heroIndex);
     shownSet.add(heroIndex);
     state = 'lockon';
     stateTimer = 0;
@@ -1245,35 +1356,39 @@ export function createPhotoGallery(scene, camera, opts = {}) {
 
   function handleClick(raycaster) {
     if (slots.length === 0 || state === 'idle') return null;
-    const hitTargets = [];
-    for (const s of slots) {
-      hitTargets.push(s.hitSphere);
-      if (s.cardGroup.visible) hitTargets.push(s.photoMesh);
+
+    // Priority 1: Always test active unfolded photo card before any background orbs
+    const heroSlot = slots[heroIndex];
+    if (heroSlot && heroSlot.cardGroup.visible && (state === 'showing' || state === 'entering')) {
+      if (raycaster.intersectObject(heroSlot.photoMesh, false).length > 0) {
+        if (!isTapPaused) {
+          isTapPaused = true;
+          return 'paused';
+        }
+        isTapPaused = false;
+        isHoldPaused = false;
+        heroSlot.startPos.copy(heroSlot.group.position);
+        heroSlot.startQuat.copy(heroSlot.cardGroup.quaternion);
+        state = 'retracting';
+        stateTimer = 0;
+        return 'resumed';
+      }
     }
-    const hits = raycaster.intersectObjects(hitTargets, false);
+
+    // Priority 2: Test orbital star orbs cleanly
+    const orbTargets = slots.map((s) => s.hitSphere);
+    const hits = raycaster.intersectObjects(orbTargets, false);
     if (hits.length === 0) return null;
 
     const hitIdx = hits[0].object.userData.cardIndex;
-    if (hitIdx === heroIndex && (state === 'showing' || state === 'entering')) {
-      if (!isTapPaused) {
-        isTapPaused = true;
-        return 'paused';
-      }
-      isTapPaused = false;
-      isHoldPaused = false;
-      const slot = slots[heroIndex];
-      slot.startPos.copy(slot.group.position);
-      slot.startQuat.copy(slot.cardGroup.quaternion);
-      state = 'retracting';
-      stateTimer = 0;
-      return 'resumed';
-    }
-
     isTapPaused = false;
     isHoldPaused = false;
     heroIndex = hitIdx;
-    prioritizeSlot(heroIndex);
-    nextSequentialIdx = hitIdx + 1;
+    manualSummon = true;
+    syncMobileTextureWindow(heroIndex);
+    if (!lastIsLyricSync) {
+      nextSequentialIdx = (hitIdx + 1) % slots.length;
+    }
     shownSet.add(hitIdx);
     state = 'lockon';
     stateTimer = 0;
@@ -1295,6 +1410,11 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     syncedLineIndex = -1;
     lyricCycleEnded = false;
     photoCycleDone = false;
+    manualSummon = false;
+    lastObservedSongTime = -1;
+    audioStallSec = 0;
+    waitingOutroRetract = false;
+    lastIsLyricSync = false;
     ringSpinPhase = 0;
     activeEnterDur = ENTER_DUR;
     activeRetractDur = RETRACT_DUR;
@@ -1354,7 +1474,25 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       return;
     }
 
-    const isLyricSync = Boolean(syncInfo && syncInfo.supported);
+    if (syncInfo && syncInfo.supported && syncInfo.playing) {
+      const st = syncInfo.songTime || 0;
+      if (lastObservedSongTime < 0 || Math.abs(st - lastObservedSongTime) > 0.02) {
+        lastObservedSongTime = st;
+        audioStallSec = 0;
+      } else {
+        audioStallSec += dt;
+      }
+    } else {
+      audioStallSec = 0;
+    }
+
+    const isLyricSync = Boolean(
+      syncInfo &&
+        syncInfo.supported &&
+        (syncInfo.playing || (syncInfo.songTime || 0) > 0.5) &&
+        audioStallSec < 4.5
+    );
+    lastIsLyricSync = isLyricSync;
     activeEnterDur = isLyricSync ? 0.68 : ENTER_DUR;
     activeRetractDur = isLyricSync ? 0.60 : RETRACT_DUR;
 
@@ -1363,6 +1501,9 @@ export function createPhotoGallery(scene, camera, opts = {}) {
         syncedLineIndex = -1;
         lyricCycleEnded = false;
         photoCycleDone = false;
+        manualSummon = false;
+        waitingOutroRetract = false;
+        nextSequentialIdx = 0;
       }
       if (syncInfo.ended && !lyricCycleEnded && !photoCycleDone) {
         lyricCycleEnded = true;
@@ -1371,7 +1512,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       }
     }
 
-    if (scatterMix > 0.48 && state === 'idle') {
+    if (scatterMix > 0.48 && (state === 'idle' || (!isLyricSync && state === 'waiting-lyric'))) {
       if (isLyricSync) {
         state = 'waiting-lyric';
         stateTimer = 0;
@@ -1385,21 +1526,41 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     const pausedNow = (isTapPaused || isHoldPaused) && state === 'showing';
     pauseZoom += ((pausedNow ? 1 : 0) - pauseZoom) * Math.min(1, dt * 6.5);
 
-    if (isLyricSync && scatterMix > 0.48 && !photoCycleDone) {
-      if (
-        syncInfo.playing &&
-        syncInfo.index >= 0 &&
-        syncInfo.index !== syncedLineIndex &&
-        !(isTapPaused || isHoldPaused)
-      ) {
-        if (nextSequentialIdx >= slots.length) {
+    if (
+      isLyricSync &&
+      scatterMix > 0.48 &&
+      !photoCycleDone &&
+      syncInfo.playing &&
+      syncInfo.index >= 0 &&
+      !(isTapPaused || isHoldPaused)
+    ) {
+      if (syncInfo.index >= slots.length) {
+        if (state === 'idle' || state === 'waiting-lyric') {
           photoCycleDone = true;
           completedCycleSignal = true;
-        } else {
+        } else if (
+          (state === 'showing' || state === 'entering' || state === 'lockon') &&
+          !waitingOutroRetract
+        ) {
+          const slot = slots[heroIndex];
+          slot.startPos.copy(slot.group.position);
+          slot.startQuat.copy(slot.cardGroup.quaternion);
+          state = 'retracting';
+          stateTimer = 0;
+          waitingOutroRetract = true;
+        }
+      } else {
+        const shouldAdvance =
+          syncInfo.index > syncedLineIndex ||
+          syncedLineIndex < 0 ||
+          syncedLineIndex - syncInfo.index >= 2;
+        if (shouldAdvance) {
           syncedLineIndex = syncInfo.index;
-          heroIndex = nextSequentialIdx;
-          nextSequentialIdx++;
-          prioritizeSlot(heroIndex);
+          heroIndex = syncInfo.index;
+          nextSequentialIdx = Math.min(slots.length, syncInfo.index + 1);
+          manualSummon = false;
+          waitingOutroRetract = false;
+          syncMobileTextureWindow(heroIndex);
           shownSet.add(heroIndex);
           const slot = slots[heroIndex];
           computeSlotWorldPos(slot, time, scatterMix, ringRadius);
@@ -1411,7 +1572,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
       }
     }
 
-    const freezeForPause = Boolean(isLyricSync && !syncInfo.playing);
+    const freezeForPause = Boolean(isLyricSync && !syncInfo.playing && !manualSummon);
 
     // Advance 5-Stage Orb -> Unfold -> Show -> Fold -> Dock Machine
     if (state === 'lockon') {
@@ -1433,7 +1594,7 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     } else if (state === 'showing') {
       if (!(isTapPaused || isHoldPaused) && !freezeForPause) {
         stateTimer += dt;
-        if (isLyricSync) {
+        if (isLyricSync && !manualSummon) {
           const retractTriggerTime = Math.min(
             syncInfo.lineEnd - 0.52,
             (syncInfo.nextLineStart || syncInfo.lineEnd + 1.0) - activeRetractDur - 0.14
@@ -1456,12 +1617,16 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     } else if (state === 'retracting') {
       if (!freezeForPause) stateTimer += dt;
       if (stateTimer >= activeRetractDur) {
+        manualSummon = false;
         if (isLyricSync) {
           state = 'waiting-lyric';
           stateTimer = 0;
-          if (nextSequentialIdx >= slots.length && !photoCycleDone) {
-            photoCycleDone = true;
-            completedCycleSignal = true;
+          if (waitingOutroRetract || syncInfo.index >= slots.length) {
+            waitingOutroRetract = false;
+            if (!photoCycleDone) {
+              photoCycleDone = true;
+              completedCycleSignal = true;
+            }
           }
         } else {
           state = 'docking';
@@ -1798,5 +1963,16 @@ export function createPhotoGallery(scene, camera, opts = {}) {
     consumeCompletedCycle,
     resetCycle,
     getCount: () => slots.length,
+    getDebugState: () => ({
+      state,
+      heroIndex,
+      nextSequentialIdx,
+      syncedLineIndex,
+      photoCycleDone,
+      isLyricSync: lastIsLyricSync,
+      audioStallSec: Number(audioStallSec.toFixed(2)),
+      loadedCount: slots.filter((s) => s.loaded).length,
+      heroLoaded: Boolean(slots[heroIndex] && slots[heroIndex].loaded),
+    }),
   };
 }

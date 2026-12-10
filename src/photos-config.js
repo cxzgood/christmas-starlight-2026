@@ -177,36 +177,42 @@ export async function loadInitialPhotos() {
     return { items: uploaded, source: 'uploaded' };
   }
 
-  try {
-    const res = await fetch('./photos/manifest.json', { cache: 'no-store' });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && Array.isArray(data.photos) && data.photos.length > 0) {
-        const items = data.photos.slice(0, MAX_PHOTO_SLOTS).map((entry, idx) => {
-          if (typeof entry === 'string') {
+  const retryDelays = [350, 900];
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
+      const res = await fetch('./photos/manifest.json', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.photos) && data.photos.length > 0) {
+          const items = data.photos.slice(0, MAX_PHOTO_SLOTS).map((entry, idx) => {
+            if (typeof entry === 'string') {
+              return {
+                id: `static-${idx}`,
+                src: resolvePublicPath(entry),
+                title: `记忆碎片 ${String(idx + 1).padStart(2, '0')}`,
+                date: '',
+                caption: '',
+                isDemo: false,
+              };
+            }
             return {
               id: `static-${idx}`,
-              src: resolvePublicPath(entry),
-              title: `记忆碎片 ${String(idx + 1).padStart(2, '0')}`,
-              date: '',
-              caption: '',
+              src: resolvePublicPath(entry.src),
+              title: entry.title || `记忆碎片 ${String(idx + 1).padStart(2, '0')}`,
+              date: entry.date || '',
+              caption: entry.caption || '',
               isDemo: false,
             };
-          }
-          return {
-            id: `static-${idx}`,
-            src: resolvePublicPath(entry.src),
-            title: entry.title || `记忆碎片 ${String(idx + 1).padStart(2, '0')}`,
-            date: entry.date || '',
-            caption: entry.caption || '',
-            isDemo: false,
-          };
-        });
-        return { items, source: 'manifest' };
+          });
+          return { items, source: 'manifest' };
+        }
       }
+    } catch {
+      // Retry transient mobile network errors before falling back
     }
-  } catch {
-    // Fallback to demo memories
+    if (attempt < retryDelays.length) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+    }
   }
 
   return { items: getDemoPhotos(), source: 'demo' };

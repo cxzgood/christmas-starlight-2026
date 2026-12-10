@@ -274,6 +274,7 @@ let experienceStarted = false;
 let finaleShownOnce = false;
 let awaitingOutroModal = false;
 let firstLyricScatterDone = false;
+let userChoseTreeOnly = false;
 let finaleTimerId = null;
 let introPhase = 'intro'; // 'intro' | 'tree-showcase' | 'photo-show' | 'finale-tree'
 let showcaseElapsed = 0;
@@ -310,6 +311,7 @@ function replayIntro() {
   finaleShownOnce = false;
   awaitingOutroModal = false;
   firstLyricScatterDone = false;
+  userChoseTreeOnly = false;
   document.getElementById('finale-modal')?.classList.add('hidden');
   introTime = 0;
   introPhase = 'intro';
@@ -777,6 +779,14 @@ function clearChorusCueTimers() {
 window.__christmasApp = {
   seekBgm: (s) => musicBox.seek(s),
   getPlayback: () => musicBox.getPlaybackInfo(),
+  getDebugState: () => ({
+    isMobile,
+    introPhase,
+    scattered,
+    scatterMix: Number(scatterMix.toFixed(2)),
+    photoCount: photoGallery.getCount(),
+    gallery: photoGallery.getDebugState?.() || null,
+  }),
 };
 
 if (lyricsTrack) {
@@ -1172,6 +1182,7 @@ finaleModal?.addEventListener('click', (e) => {
 document.getElementById('btn-finale-rewatch')?.addEventListener('click', () => {
   finaleModal?.classList.add('hidden');
   awaitingOutroModal = false;
+  userChoseTreeOnly = false;
   if (introTime < 7.6) introTime = 7.6;
   const pb = musicBox.getPlaybackInfo();
   if (pb && pb.trackType === 'audio' && pb.currentTime > 155) {
@@ -1192,6 +1203,7 @@ document.getElementById('btn-finale-rewatch')?.addEventListener('click', () => {
 
 document.getElementById('btn-finale-tree')?.addEventListener('click', () => {
   finaleModal?.classList.add('hidden');
+  userChoseTreeOnly = true;
   scattered = false;
   introPhase = 'finale-tree';
   document.getElementById('btn-scatter')?.classList.remove('active');
@@ -1500,6 +1512,12 @@ function handleViewportResize() {
 }
 
 window.addEventListener('resize', handleViewportResize);
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  handleViewportResize();
+});
 ['fullscreenchange', 'webkitfullscreenchange'].forEach((evName) => {
   document.addEventListener(evName, () => {
     syncFullscreenUI();
@@ -1614,7 +1632,12 @@ function animate() {
   // 1) Intro completes at 7.6s -> 5s glowing & color-changing tree showcase
   // 2) At 12.6s -> Starburst Nebula scatter + rotation + 1-by-1 sci-fi flying photos
   // 3) After full photo cycle -> smoothly reform tree for 6.5s, then repeat!
-  if (introPhase === 'intro' && introTime >= 7.6) {
+  if (
+    introPhase === 'intro' &&
+    (introTime >= 7.6 ||
+      (lyricState.supported && playback.playing && playback.currentTime >= 9.6 && introTime >= 5.2))
+  ) {
+    if (introTime < 7.6) introTime = 7.6;
     introPhase = 'tree-showcase';
     showcaseElapsed = 0;
     showcaseDuration = 5.0;
@@ -1716,6 +1739,20 @@ function animate() {
       awaitingOutroModal = false;
       finaleShownOnce = true;
       openFinaleModal();
+    }
+    if (
+      lyricState.supported &&
+      playback.playing &&
+      playback.currentTime >= 10.05 &&
+      playback.currentTime < 15.0 &&
+      !userChoseTreeOnly &&
+      (!finaleModal || finaleModal.classList.contains('hidden'))
+    ) {
+      introPhase = 'photo-show';
+      scattered = true;
+      photoGallery.resetCycle();
+      document.getElementById('btn-scatter')?.classList.add('active');
+      musicBox.triggerChime('scatter');
     }
   }
 

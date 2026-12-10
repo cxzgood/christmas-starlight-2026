@@ -184,6 +184,37 @@ export function createMusicBox() {
     selectTrack(nextIdx, true);
   });
 
+  audioEl.addEventListener('play', () => {
+    clearGestureRetry();
+    if (!playing) {
+      playing = true;
+      notify();
+    }
+  });
+
+  audioEl.addEventListener('pause', () => {
+    if (!audioEl.ended && playing) {
+      playing = false;
+      registerGestureRetry();
+      notify();
+    }
+  });
+
+  const handleAudioStall = () => {
+    if (!playing || audioEl.ended) return;
+    audioEl.addEventListener(
+      'canplay',
+      () => {
+        if (playing && audioEl.paused && !audioEl.ended) {
+          audioEl.play().catch(() => {});
+        }
+      },
+      { once: true }
+    );
+  };
+  audioEl.addEventListener('stalled', handleAudioStall);
+  audioEl.addEventListener('waiting', handleAudioStall);
+
   function playBell(freq, duration = 1.6, vol = 0.16) {
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -422,8 +453,12 @@ export function createMusicBox() {
     },
     getPlaybackInfo() {
       const track = tracks[currentIndex] || BUILTIN_TRACK;
+      const audioPlaying =
+        track.type === 'audio'
+          ? Boolean(playing && audioEl && !audioEl.paused && !audioEl.ended)
+          : playing;
       return {
-        playing,
+        playing: audioPlaying,
         trackType: track.type,
         trackTitle: track.title || '',
         trackSrc: track.src || '',
