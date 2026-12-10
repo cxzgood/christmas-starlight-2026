@@ -1152,6 +1152,7 @@ export function createEnvironment(scene, opts = {}) {
   const meteorUniforms = {
     uChorus: { value: 0 },
     uDrop: { value: 0 },
+    uFinale: { value: 0 },
     uPixelRatio: { value: dpr },
   };
   const meteorMat = new THREE.ShaderMaterial({
@@ -1163,15 +1164,17 @@ export function createEnvironment(scene, opts = {}) {
       attribute vec2 aMeta;
       uniform float uChorus;
       uniform float uDrop;
+      uniform float uFinale;
       uniform float uPixelRatio;
       varying float vAlpha;
       varying float vRatio;
       void main() {
         vRatio = aMeta.x;
-        vAlpha = clamp(uChorus * 0.72 + uDrop * 0.45, 0.0, 0.92) * pow(aMeta.x, 1.5);
+        float visStrength = max(clamp(uChorus * 0.72 + uDrop * 0.45, 0.0, 0.92), uFinale * 0.62);
+        vAlpha = visStrength * pow(aMeta.x, 1.5);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((14.0 + 38.0 * pow(aMeta.x, 2.2)) * min(1.05, uChorus + uDrop * 0.65) * uPixelRatio / max(1.0, -mv.z), 0.0, 15.0);
+        gl_PointSize = clamp((14.0 + 38.0 * pow(aMeta.x, 2.2)) * min(1.05, max(uChorus + uDrop * 0.65, uFinale * 0.95)) * uPixelRatio / max(1.0, -mv.z), 0.0, 15.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -1311,10 +1314,189 @@ export function createEnvironment(scene, opts = {}) {
   chorusPortalMesh.visible = false;
   group.add(chorusPortalMesh);
 
+  // 14. Finale Wishing Sky Lanterns ("许愿星灯") ascending into the aurora night
+  const LANTERN_COUNT = isMobile ? 28 : 44;
+  const lanPos = new Float32Array(LANTERN_COUNT * 3);
+  const lanMeta = new Float32Array(LANTERN_COUNT * 4); // [speed, phase, size, tint]
+  for (let i = 0; i < LANTERN_COUNT; i++) {
+    const ang = (i / LANTERN_COUNT) * TAU + (r() - 0.5) * 0.28;
+    const rad = 5.8 + r() * 8.5;
+    lanPos[i * 3] = Math.cos(ang) * rad;
+    lanPos[i * 3 + 1] = 1.2 + r() * 13.0;
+    lanPos[i * 3 + 2] = Math.sin(ang) * rad;
+    lanMeta[i * 4] = 0.44 + r() * 0.36;
+    lanMeta[i * 4 + 1] = r() * TAU;
+    lanMeta[i * 4 + 2] = 0.92 + r() * 0.62;
+    lanMeta[i * 4 + 3] = r();
+  }
+  const lanGeo = new THREE.BufferGeometry();
+  lanGeo.setAttribute('position', new THREE.BufferAttribute(lanPos, 3));
+  lanGeo.setAttribute('aMeta', new THREE.BufferAttribute(lanMeta, 4));
+  const lanternUniforms = {
+    uTime: { value: 0 },
+    uFinale: { value: 0 },
+    uBeat: { value: 0 },
+    uLyricPulse: { value: 0 },
+    uPixelRatio: { value: dpr },
+  };
+  const maxLanternPx = isMobile ? 42.0 : 46.0;
+  const lanternMat = new THREE.ShaderMaterial({
+    uniforms: lanternUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      attribute vec4 aMeta;
+      uniform float uTime;
+      uniform float uFinale;
+      uniform float uBeat;
+      uniform float uLyricPulse;
+      uniform float uPixelRatio;
+      varying float vAlpha;
+      varying float vTint;
+      varying float vFlicker;
+      void main() {
+        vTint = aMeta.w;
+        float speed = aMeta.x;
+        float phase = aMeta.y;
+        float size = aMeta.z;
+        vec3 pos = position;
+        pos.y = mod(pos.y + uTime * speed, 14.5) + 0.5;
+        pos.x += sin(uTime * 0.55 + phase) * 0.55;
+        pos.z += cos(uTime * 0.42 + phase * 1.3) * 0.42;
+        float env = smoothstep(0.5, 2.1, pos.y) * (1.0 - smoothstep(11.8, 14.8, pos.y));
+        float flicker = 0.90 + 0.10 * sin(uTime * 3.4 + phase * 3.0) + uBeat * 0.12 + uLyricPulse * 0.08;
+        vFlicker = flicker;
+        vAlpha = clamp(uFinale, 0.0, 1.0) * env;
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(size * 260.0 * uPixelRatio / max(1.5, -mv.z), 11.0, ${maxLanternPx.toFixed(1)}) * step(0.01, vAlpha);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vAlpha;
+      varying float vTint;
+      varying float vFlicker;
+      void main() {
+        if (vAlpha < 0.01) discard;
+        vec2 uv = (gl_PointCoord - 0.5) * 2.0;
+        uv.y = -uv.y;
+        float dCenter = length(uv);
+        if (dCenter > 1.0) discard;
+
+        // Tapered rectangular sky-lantern silhouette + warm candle flame core
+        float halfW = mix(0.26, 0.40, smoothstep(-0.56, 0.46, uv.y));
+        vec2 q = abs(uv) - vec2(halfW, 0.54);
+        float boxDist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.06;
+        float bodyMask = 1.0 - smoothstep(-0.04, 0.09, boxDist);
+        float core = exp(-length((uv - vec2(0.0, -0.32)) * vec2(1.4, 1.15)) * 3.6);
+        float aura = exp(-dCenter * 2.4) * 0.34;
+
+        vec3 coreCol = vec3(1.0, 0.95, 0.78);
+        vec3 amberCol = mix(vec3(1.0, 0.68, 0.28), vec3(0.98, 0.58, 0.34), vTint);
+        vec3 crownCol = vec3(0.95, 0.52, 0.26);
+        vec3 bodyCol = mix(amberCol, crownCol, smoothstep(-0.2, 0.55, uv.y));
+        vec3 finalCol = mix(bodyCol, coreCol, clamp(core * 0.85, 0.0, 1.0)) * vFlicker;
+        float alpha = clamp((bodyMask * 0.84 + aura) * vAlpha, 0.0, 0.92);
+        gl_FragColor = vec4(finalCol * 0.95, alpha);
+      }
+    `,
+  });
+  const lanternPoints = new THREE.Points(lanGeo, lanternMat);
+  lanternPoints.frustumCulled = false;
+  lanternPoints.visible = false;
+  group.add(lanternPoints);
+
+  // 15. 38 Orbiting Memory Fireflies ("回忆星灵") with Gossamer Trails
+  const FIREFLY_COUNT = 38;
+  const FIREFLY_TRAIL = 5;
+  const fireflyTotal = FIREFLY_COUNT * FIREFLY_TRAIL;
+  const ffPos = new Float32Array(fireflyTotal * 3);
+  const ffMeta = new Float32Array(fireflyTotal * 4); // [tailRatio, tint, isHead, phase]
+  const fireflies = [];
+  for (let i = 0; i < FIREFLY_COUNT; i++) {
+    const tint = i % 2 === 0 ? 0.15 + r() * 0.25 : 0.65 + r() * 0.35;
+    const phase = r() * TAU;
+    fireflies.push({
+      angle0: (i / FIREFLY_COUNT) * TAU + r() * 0.35,
+      heightPhase: i / FIREFLY_COUNT,
+      speed: (i % 2 === 0 ? 1 : -1) * (0.42 + r() * 0.30),
+      riseSpeed: 0.045 + r() * 0.040,
+      radialPad: 0.42 + r() * 0.73,
+      phase,
+      tint,
+    });
+    for (let k = 0; k < FIREFLY_TRAIL; k++) {
+      const idx = i * FIREFLY_TRAIL + k;
+      ffMeta[idx * 4] = 1.0 - k / FIREFLY_TRAIL;
+      ffMeta[idx * 4 + 1] = tint;
+      ffMeta[idx * 4 + 2] = k === 0 ? 1.0 : 0.0;
+      ffMeta[idx * 4 + 3] = phase;
+    }
+  }
+  const ffGeo = new THREE.BufferGeometry();
+  const ffPosAttr = new THREE.BufferAttribute(ffPos, 3);
+  ffGeo.setAttribute('position', ffPosAttr);
+  ffGeo.setAttribute('aMeta', new THREE.BufferAttribute(ffMeta, 4));
+  const fireflyUniforms = {
+    uTime: { value: 0 },
+    uFinale: { value: 0 },
+    uBeat: { value: 0 },
+    uLyricPulse: { value: 0 },
+    uPixelRatio: { value: dpr },
+  };
+  const fireflyMat = new THREE.ShaderMaterial({
+    uniforms: fireflyUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      attribute vec4 aMeta;
+      uniform float uTime;
+      uniform float uFinale;
+      uniform float uBeat;
+      uniform float uLyricPulse;
+      uniform float uPixelRatio;
+      varying float vAlpha;
+      varying float vTint;
+      varying float vTail;
+      void main() {
+        float tailRatio = aMeta.x;
+        vTint = aMeta.y;
+        vTail = tailRatio;
+        float pulse = 0.78 + 0.16 * sin(uTime * 2.2 + aMeta.w) + uBeat * 0.24 + uLyricPulse * 0.14;
+        vAlpha = clamp(uFinale, 0.0, 1.0) * pow(tailRatio, 1.8) * pulse;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float baseSz = mix(10.0, 26.0, aMeta.z);
+        gl_PointSize = clamp(baseSz * (0.5 + 0.5 * tailRatio) * (1.0 + uBeat * 0.25) * uPixelRatio / max(1.0, -mv.z), 0.0, 12.0) * step(0.01, vAlpha);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vAlpha;
+      varying float vTint;
+      varying float vTail;
+      void main() {
+        if (vAlpha < 0.01) discard;
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        float glow = pow(1.0 - d * 2.0, 2.0);
+        vec3 champagne = vec3(1.0, 0.90, 0.62);
+        vec3 rosePearl = vec3(1.0, 0.72, 0.86);
+        vec3 col = mix(champagne, rosePearl, vTint);
+        gl_FragColor = vec4(col * (0.85 + 0.25 * vTail), glow * vAlpha);
+      }
+    `,
+  });
+  const fireflyPoints = new THREE.Points(ffGeo, fireflyMat);
+  fireflyPoints.frustumCulled = false;
+  fireflyPoints.visible = false;
+  group.add(fireflyPoints);
+
   return {
     spawnIceRipple,
     getFloorMesh: () => floorMesh,
-    update(time, { progress, ringExpand, ringWave, audio, bass = 0, beat = 0, lyricPulse = 0, scatter = 0, chorus = 0, chorusDrop = 0, snowIntensity, theme, auroraWeights = [1, 0, 0, 0, 0], starPos, starReflect = 0, cameraQuat = null }) {
+    update(time, { progress, ringExpand, ringWave, audio, bass = 0, beat = 0, lyricPulse = 0, scatter = 0, chorus = 0, chorusDrop = 0, finale = 0, snowIntensity, theme, auroraWeights = [1, 0, 0, 0, 0], starPos, starReflect = 0, cameraQuat = null }) {
       const dt = lastTime > 0 ? Math.min(0.05, Math.max(0.001, time - lastTime)) : 0.016;
       lastTime = time;
 
@@ -1421,13 +1603,23 @@ export function createEnvironment(scene, opts = {}) {
         if (cameraQuat) chorusPortalMesh.quaternion.copy(cameraQuat);
       }
 
-      meteorPoints.visible = chorus > 0.05 || chorusDrop > 0.04;
+      meteorPoints.visible = chorus > 0.05 || chorusDrop > 0.04 || finale > 0.02;
       if (meteorPoints.visible) {
         meteorUniforms.uChorus.value = chorus;
         meteorUniforms.uDrop.value = chorusDrop;
+        meteorUniforms.uFinale.value = finale;
+        const isOutroOnly = chorus <= 0.05 && chorusDrop <= 0.04;
         for (let m = 0; m < METEOR_COUNT; m++) {
+          if (isOutroOnly && m >= 4) {
+            for (let k = 0; k < METEOR_TAIL; k++) {
+              meteorMeta[(m * METEOR_TAIL + k) * 2] = 0;
+            }
+            continue;
+          }
           const mt = meteors[m];
-          const cycle = ((time + mt.phase) % mt.period) / mt.period;
+          const effPeriod = isOutroOnly ? mt.period * 2.9 : mt.period;
+          const phaseShift = isOutroOnly ? mt.phase * 2.5 : mt.phase;
+          const cycle = ((time + phaseShift) % effPeriod) / effPeriod;
           const active = cycle < 0.55;
           const u = active ? cycle / 0.55 : 0;
           const fadeEnv = active ? Math.sin(u * Math.PI) : 0;
@@ -1442,6 +1634,38 @@ export function createEnvironment(scene, opts = {}) {
         }
         meteorPosAttr.needsUpdate = true;
         meteorGeo.attributes.aMeta.needsUpdate = true;
+      }
+
+      lanternPoints.visible = finale > 0.01;
+      if (lanternPoints.visible) {
+        lanternUniforms.uTime.value = time;
+        lanternUniforms.uFinale.value = finale;
+        lanternUniforms.uBeat.value = beat;
+        lanternUniforms.uLyricPulse.value = lyricPulse;
+      }
+
+      fireflyPoints.visible = finale > 0.01;
+      if (fireflyPoints.visible) {
+        fireflyUniforms.uTime.value = time;
+        fireflyUniforms.uFinale.value = finale;
+        fireflyUniforms.uBeat.value = beat;
+        fireflyUniforms.uLyricPulse.value = lyricPulse;
+        for (let i = 0; i < FIREFLY_COUNT; i++) {
+          const ff = fireflies[i];
+          for (let k = 0; k < FIREFLY_TRAIL; k++) {
+            const idx = i * FIREFLY_TRAIL + k;
+            const tSample = time - k * 0.085;
+            const rawH = ff.heightPhase + tSample * ff.riseSpeed;
+            const hNorm = rawH - Math.floor(rawH);
+            const yPos = 0.35 + hNorm * 6.0;
+            const coneR = (1.0 - hNorm * 0.88) * 2.65 + ff.radialPad + Math.sin(tSample * 1.4 + ff.phase) * 0.22;
+            const ang = ff.angle0 + tSample * ff.speed;
+            ffPos[idx * 3] = Math.cos(ang) * coneR;
+            ffPos[idx * 3 + 1] = yPos;
+            ffPos[idx * 3 + 2] = Math.sin(ang) * coneR;
+          }
+        }
+        ffPosAttr.needsUpdate = true;
       }
     },
   };

@@ -27,7 +27,9 @@ function resolveTheme(theme) {
  * - Saturn double ring
  * - 3D Romantic Heart
  */
-export function createFireworks(scene, onBurstAudio) {
+export function createFireworks(scene, onBurstAudio, opts = {}) {
+  const isMobile = Boolean(opts.isMobile);
+  const mobileScale = isMobile ? 0.72 : 1.0;
   const positions = new Float32Array(MAX_PARTICLES * 3);
   const colors = new Float32Array(MAX_PARTICLES * 3);
   const sizes = new Float32Array(MAX_PARTICLES);
@@ -140,8 +142,20 @@ export function createFireworks(scene, onBurstAudio) {
         ];
     const colA = palette[Math.floor(Math.random() * palette.length)];
     const colB = palette[Math.floor(Math.random() * palette.length)];
-    const baseCount = type === 4 ? 360 : type === 3 ? (grandHeart ? 340 : 210) : 190;
-    const count = golden && type !== 4 ? Math.round(baseCount * 1.25) : baseCount;
+    const rawCount =
+      type === 6
+        ? 420
+        : type === 5
+          ? 230
+          : type === 4
+            ? 360
+            : type === 3
+              ? grandHeart
+                ? 340
+                : 210
+              : 190;
+    const baseCount = Math.round(rawCount * mobileScale);
+    const count = golden && type < 4 ? Math.round(baseCount * 1.25) : baseCount;
 
     if (onBurstAudio) onBurstAudio();
 
@@ -228,6 +242,73 @@ export function createFireworks(scene, onBurstAudio) {
           pDrag = 0.945;
           pGrav = 2.05;
           pSize = 1.2;
+        }
+      } else if (type === 5) {
+        // Slow-motion champagne-gold & pearl-rose weeping willow for romantic ballad outro
+        const theta = Math.random() * TAU;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = 1.7 + Math.random() * 1.45;
+        vx = Math.sin(phi) * Math.cos(theta) * speed;
+        vy = Math.cos(phi) * speed * 0.78 + 0.55;
+        vz = Math.sin(phi) * Math.sin(theta) * speed;
+        const willowPal = [
+          new THREE.Color('#ffe4a2'),
+          new THREE.Color('#ffcf70'),
+          new THREE.Color('#fff2d4'),
+          new THREE.Color('#ffb8d0'),
+        ];
+        col = willowPal[i % willowPal.length];
+        pLife = 2.6 + Math.random() * 1.25;
+        pDrag = 0.968;
+        pGrav = 0.88;
+        pSize = 1.05 + Math.random() * 0.55;
+        pCrackle = i % 4 === 0 ? 1 : 0;
+      } else if (type === 6) {
+        // Grand Dual-Heart Finale + Cascading Golden Stardust Rain
+        const t = (i / count) * TAU;
+        const hx = 16 * Math.pow(Math.sin(t), 3);
+        const hy =
+          13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t);
+        if (i < count * 0.46) {
+          const scale = 0.33 + Math.random() * 0.03;
+          vx = hx * scale;
+          vy = hy * scale;
+          vz = (Math.random() - 0.5) * 1.1;
+          col = i % 3 === 0 ? new THREE.Color('#ffa2cb') : new THREE.Color('#ff70ad');
+          pLife = 2.45 + Math.random() * 0.8;
+          pDrag = 0.968;
+          pGrav = 0.55;
+          pSize = 1.18 + Math.random() * 0.75;
+        } else if (i < count * 0.78) {
+          const scale = 0.205 + Math.random() * 0.025;
+          const sx = hx * scale;
+          const sy = hy * scale;
+          const sz = (Math.random() - 0.5) * 0.65;
+          const cY = Math.cos(0.22);
+          const sY = Math.sin(0.22);
+          vx = sx * cY - sz * sY;
+          vy = sy;
+          vz = sx * sY + sz * cY;
+          col = i % 2 === 0 ? new THREE.Color('#ffe296') : new THREE.Color('#fff2c8');
+          pLife = 2.55 + Math.random() * 0.8;
+          pDrag = 0.968;
+          pGrav = 0.50;
+          pSize = 1.05 + Math.random() * 0.65;
+        } else {
+          const ang = Math.random() * TAU;
+          const spd = 0.3 + Math.random() * 1.3;
+          vx = Math.cos(ang) * spd;
+          vy = 0.3 + Math.random() * 1.1;
+          vz = Math.sin(ang) * spd;
+          col = i % 2 === 0 ? new THREE.Color('#ffd982') : new THREE.Color('#fff5d8');
+          pLife = 2.8 + Math.random() * 1.0;
+          pDrag = 0.972;
+          pGrav = 0.72;
+          pSize = 0.9 + Math.random() * 0.6;
+          pCrackle = 1;
         }
       } else {
         // 3D Romantic Heart (supports Grand Double-Layer Heart on double-tap!)
@@ -337,15 +418,36 @@ export function createFireworks(scene, onBurstAudio) {
     launchFirework(targetPos, safeTheme, { forcedType: 3, grandHeart: true, duration: 0.48 });
   }
 
-  function launchFinaleSalvo(theme) {
+  function launchSlowWillow(targetPos, theme, opts = {}) {
+    const safeTheme = resolveTheme(theme);
+    launchFirework(targetPos, safeTheme, {
+      forcedType: 5,
+      golden: true,
+      duration: opts.duration || 0.82,
+      ...opts,
+    });
+  }
+
+  function launchGrandDualHeart(targetPos, theme, opts = {}) {
+    const safeTheme = resolveTheme(theme);
+    launchFirework(targetPos, safeTheme, {
+      forcedType: 6,
+      duration: opts.duration || 0.62,
+      ...opts,
+    });
+  }
+
+  function clearScheduled() {
+    scheduledSalvos.length = 0;
+  }
+
+  function launchFinaleSalvo(theme, isPortrait = false) {
+    scheduledSalvos.length = 0;
+    const sx = isPortrait ? 0.55 : 1.0;
     const cues = [
-      { delay: 0.0, pos: new THREE.Vector3(-4.8, 6.4, -5.8), opts: { forcedType: 1, golden: true } },
-      { delay: 0.18, pos: new THREE.Vector3(4.8, 6.4, -5.8), opts: { forcedType: 1, golden: true } },
-      { delay: 0.48, pos: new THREE.Vector3(-2.5, 7.6, -6.5), opts: { forcedType: 0, golden: true } },
-      { delay: 0.66, pos: new THREE.Vector3(2.5, 7.6, -6.5), opts: { forcedType: 0, golden: true } },
-      { delay: 1.02, pos: new THREE.Vector3(0.0, 7.8, -5.2), opts: { forcedType: 3, golden: false } },
-      { delay: 1.38, pos: new THREE.Vector3(-5.6, 5.8, -6.2), opts: { forcedType: 2, golden: true } },
-      { delay: 1.58, pos: new THREE.Vector3(5.6, 5.8, -6.2), opts: { forcedType: 2, golden: true } },
+      { delay: 0.0, pos: new THREE.Vector3(-4.2 * sx, 6.8, -5.2), opts: { forcedType: 5, golden: true, duration: 0.82 } },
+      { delay: 0.35, pos: new THREE.Vector3(4.2 * sx, 7.1, -5.2), opts: { forcedType: 5, golden: true, duration: 0.82 } },
+      { delay: 1.05, pos: new THREE.Vector3(0.0, 8.2, -5.8), opts: { forcedType: 2, golden: true, duration: 0.85 } },
     ];
     cues.forEach((cue) => {
       scheduledSalvos.push({ ...cue, theme });
@@ -359,14 +461,17 @@ export function createFireworks(scene, onBurstAudio) {
     launchFirework,
     instantBurst,
     launchHeartFirework,
+    launchSlowWillow,
+    launchGrandDualHeart,
     launchFinaleSalvo,
+    clearScheduled,
     setAutoShow(enabled) {
       autoShow = enabled;
     },
     isAutoShow() {
       return autoShow;
     },
-    update(dt, time, canAutoShow, theme, audioBands = null, chorusMix = 0) {
+    update(dt, time, canAutoShow, theme, audioBands = null, chorusMix = 0, isFinale = false, isPortrait = false) {
       // Trigger queued finale celebratory fireworks
       for (let i = scheduledSalvos.length - 1; i >= 0; i--) {
         const salvo = scheduledSalvos[i];
@@ -377,35 +482,49 @@ export function createFireworks(scene, onBurstAudio) {
         }
       }
 
-      // Auto firework show behind the tree (dramatically elevated during Chorus!)
+      // Auto firework show behind the tree (dramatically elevated during Chorus, poetic slow willows in Finale)
       if (autoShow && canAutoShow) {
         nextAutoTime -= dt;
         const energy = audioBands ? audioBands.energy : 0;
         const bass = audioBands ? audioBands.bass : 0;
         const beat = audioBands ? audioBands.beat : 0;
         const isChorusNow = chorusMix > 0.35;
-        const beatSnap = !audioBands || (nextAutoTime <= 0.65 && beat > (isChorusNow ? 0.34 : 0.42)) || nextAutoTime <= -0.5;
-        if (nextAutoTime <= 0.65 && beatSnap) {
+        const beatSnap = isFinale
+          ? nextAutoTime <= 0
+          : !audioBands || (nextAutoTime <= 0.65 && beat > (isChorusNow ? 0.34 : 0.42)) || nextAutoTime <= -0.5;
+        if ((isFinale && beatSnap) || (!isFinale && nextAutoTime <= 0.65 && beatSnap)) {
           const isQuiet = !isChorusNow && audioBands && energy < 0.20 && bass < 0.26;
           const isEnergetic = isChorusNow || (audioBands && (bass > 0.38 || energy > 0.34));
-          nextAutoTime = isChorusNow
-            ? 1.05 + Math.random() * 0.65
-            : isQuiet
-              ? 3.8 + Math.random() * 1.4
-              : isEnergetic
-                ? 1.5 + Math.random() * 1.0
-                : 2.3 + Math.random() * 1.6;
+          nextAutoTime = isFinale
+            ? 3.4 + Math.random() * 1.6
+            : isChorusNow
+              ? 1.05 + Math.random() * 0.65
+              : isQuiet
+                ? 3.8 + Math.random() * 1.4
+                : isEnergetic
+                  ? 1.5 + Math.random() * 1.0
+                  : 2.3 + Math.random() * 1.6;
+          const sx = isPortrait ? 0.54 : 1.0;
           const side = Math.random() > 0.5 ? 1 : -1;
-          const tx = side * (3.2 + Math.random() * 5.2);
-          const ty = 5.4 + Math.random() * 3.6;
-          const tz = -4.5 - Math.random() * 6.5;
-          const roll = isChorusNow ? Math.random() : 1.0;
-          if (roll < 0.24) {
-            launchFirework(new THREE.Vector3(tx, ty, tz), theme, { forcedType: 4, golden: true });
-          } else if (roll < 0.38) {
-            launchHeartFirework(new THREE.Vector3(tx * 0.72, ty + 0.5, tz), theme);
+          const tx = side * (2.6 + Math.random() * 3.8) * sx;
+          const ty = isFinale ? 6.0 + Math.random() * 2.4 : 5.4 + Math.random() * 3.6;
+          const tz = -4.5 - Math.random() * 6.0;
+          if (isFinale) {
+            const pickWillow = Math.random() < 0.75;
+            launchFirework(new THREE.Vector3(tx, ty, tz), theme, {
+              forcedType: pickWillow ? 5 : 2,
+              golden: true,
+              duration: pickWillow ? 0.82 : 0.85,
+            });
           } else {
-            launchFirework(new THREE.Vector3(tx, ty, tz), theme, { golden: isChorusNow && roll < 0.72 });
+            const roll = isChorusNow ? Math.random() : 1.0;
+            if (roll < 0.24) {
+              launchFirework(new THREE.Vector3(tx, ty, tz), theme, { forcedType: 4, golden: true });
+            } else if (roll < 0.38) {
+              launchHeartFirework(new THREE.Vector3(tx * 0.72, ty + 0.5, tz), theme);
+            } else {
+              launchFirework(new THREE.Vector3(tx, ty, tz), theme, { golden: isChorusNow && roll < 0.72 });
+            }
           }
         }
       }

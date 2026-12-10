@@ -54,7 +54,11 @@ export const CHRISTMAS_LIST_CUES = [
   { time: 146.3, type: 'bridge-climax' },
   { time: 163.5, type: 'heart' },
   { time: 167.4, type: 'outro-calm' },
-  { time: 192.3, type: 'outro-calm' },
+  { time: 173.8, type: 'outro-swirl' },
+  { time: 180.2, type: 'outro-wave-gold' },
+  { time: 183.8, type: 'outro-willow-pair' },
+  { time: 187.2, type: 'outro-prism' },
+  { time: 192.3, type: 'outro-climax' },
 ];
 
 function isChristmasListTrack(playbackInfo) {

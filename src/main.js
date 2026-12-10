@@ -138,7 +138,7 @@ scene.add(fir.points);
 const decorations = createDecorations(scene, fir, TREE_CONFIG);
 const photoGallery = createPhotoGallery(scene, camera, { isMobile, pixelRatio });
 const musicBox = createMusicBox();
-const fireworks = createFireworks(scene, null);
+const fireworks = createFireworks(scene, null, { isMobile });
 
 // Invisible cone collider for click-on-tree Energy Wave interaction
 const treeCollider = new THREE.Mesh(
@@ -259,6 +259,13 @@ function syncRenderTheme(heroAtmo) {
   }
 }
 
+const FINALE_THEME_CYCLE = ['frost', 'sakura', 'emerald', 'nebula', 'prism', 'diamond'];
+let finaleThemeIdx = 0;
+let finaleMix = 0;
+let finaleElapsed = 0;
+let userDraggedInFinale = false;
+let colorSweepProgress = 2.0;
+
 let targetThemeId = 'diamond';
 let auroraStyleIdx = 0;
 const auroraWeights = [1, 0, 0, 0, 0];
@@ -283,6 +290,20 @@ let colorStep1Done = false;
 let colorStep2Done = false;
 let autoThemeTimer = 0;
 let autoAuroraTimer = 0;
+
+function triggerWaveThemeSwitch(nextThemeId) {
+  if (!THEMES[nextThemeId]) return;
+  fir.uniforms.uPrevNeedleDeep.value.copy(activeTheme.needleDeep);
+  fir.uniforms.uPrevNeedleMid.value.copy(activeTheme.needleMid);
+  fir.uniforms.uPrevNeedleBright.value.copy(activeTheme.needleBright);
+  fir.uniforms.uPrevFrost.value.copy(activeTheme.frost);
+  colorSweepProgress = 0.0;
+  waveProgress = -0.15;
+  ringWave = 0.0;
+  environment.spawnIceRipple(new THREE.Vector3(0, 0, 0));
+  setTheme(nextThemeId, { silent: true });
+  cycleAuroraStyle({ silent: true });
+}
 
 const snowModes = [
   { label: '微雪', value: 0.65, active: true },
@@ -312,6 +333,12 @@ function replayIntro() {
   awaitingOutroModal = false;
   firstLyricScatterDone = false;
   userChoseTreeOnly = false;
+  finaleMix = 0;
+  finaleElapsed = 0;
+  userDraggedInFinale = false;
+  colorSweepProgress = 2.0;
+  finaleThemeIdx = 0;
+  fireworks.clearScheduled();
   document.getElementById('finale-modal')?.classList.add('hidden');
   introTime = 0;
   introPhase = 'intro';
@@ -430,6 +457,7 @@ async function requestGyroPermission() {
 
 controls.addEventListener('start', () => {
   userInteractedCamera = true;
+  if (introPhase === 'finale-tree') userDraggedInFinale = true;
 });
 
 window.addEventListener('pointermove', (e) => {
@@ -784,6 +812,10 @@ window.__christmasApp = {
     introPhase,
     scattered,
     scatterMix: Number(scatterMix.toFixed(2)),
+    finaleMix: Number(finaleMix.toFixed(2)),
+    finaleElapsed: Number(finaleElapsed.toFixed(2)),
+    targetThemeId,
+    colorSweepProgress: Number(colorSweepProgress.toFixed(2)),
     photoCount: photoGallery.getCount(),
     gallery: photoGallery.getDebugState?.() || null,
   }),
@@ -942,8 +974,51 @@ function updateMusicalCues(playback) {
       } else if (cue.type === 'outro-calm') {
         ringWave = 0.0;
         waveProgress = -0.15;
-        if (introPhase === 'finale-tree' && Math.abs(cue.time - 192.3) < 0.8) {
-          fireworks.launchHeartFirework(new THREE.Vector3(0.0, 8.2, -4.8), activeTheme);
+      } else if (
+        cue.type === 'outro-swirl' ||
+        cue.type === 'outro-wave-gold' ||
+        cue.type === 'outro-willow-pair' ||
+        cue.type === 'outro-prism' ||
+        cue.type === 'outro-climax'
+      ) {
+        if (introPhase === 'finale-tree') {
+          const sx = camera.aspect < 1.0 ? 0.56 : 1.0;
+          if (cue.type === 'outro-swirl') {
+            triggerWaveThemeSwitch('sakura');
+            fireworks.launchFirework(new THREE.Vector3(0.0, 7.6, -5.6), activeTheme, {
+              forcedType: 2,
+              golden: true,
+              duration: 0.85,
+            });
+            fireworks.launchSlowWillow(new THREE.Vector3(-3.8 * sx, 6.8, -5.4), activeTheme);
+          } else if (cue.type === 'outro-wave-gold') {
+            triggerWaveThemeSwitch('emerald');
+            fireworks.launchSlowWillow(new THREE.Vector3(3.8 * sx, 7.0, -5.4), activeTheme);
+          } else if (cue.type === 'outro-willow-pair') {
+            triggerWaveThemeSwitch('nebula');
+            fireworks.launchSlowWillow(new THREE.Vector3(-4.4 * sx, 7.3, -5.5), activeTheme);
+            chorusCueTimers.push(
+              setTimeout(() => {
+                if (experienceStarted && introPhase === 'finale-tree') {
+                  fireworks.launchSlowWillow(new THREE.Vector3(4.4 * sx, 7.3, -5.5), activeTheme);
+                }
+              }, 260)
+            );
+          } else if (cue.type === 'outro-prism') {
+            triggerWaveThemeSwitch('prism');
+            fireworks.launchSlowWillow(new THREE.Vector3(0.0, 8.2, -5.8), activeTheme);
+          } else if (cue.type === 'outro-climax') {
+            triggerWaveThemeSwitch('emerald');
+            fireworks.launchGrandDualHeart(new THREE.Vector3(0.0, 8.2, -4.8), activeTheme);
+            chorusCueTimers.push(
+              setTimeout(() => {
+                if (experienceStarted && introPhase === 'finale-tree') {
+                  fireworks.launchSlowWillow(new THREE.Vector3(-3.9 * sx, 6.8, -5.4), activeTheme);
+                  fireworks.launchSlowWillow(new THREE.Vector3(3.9 * sx, 6.8, -5.4), activeTheme);
+                }
+              }, 380)
+            );
+          }
         }
       }
       break;
@@ -1183,6 +1258,11 @@ document.getElementById('btn-finale-rewatch')?.addEventListener('click', () => {
   finaleModal?.classList.add('hidden');
   awaitingOutroModal = false;
   userChoseTreeOnly = false;
+  finaleMix = 0;
+  finaleElapsed = 0;
+  userDraggedInFinale = false;
+  colorSweepProgress = 2.0;
+  fireworks.clearScheduled();
   if (introTime < 7.6) introTime = 7.6;
   const pb = musicBox.getPlaybackInfo();
   if (pb && pb.trackType === 'audio' && pb.currentTime > 155) {
@@ -1541,7 +1621,8 @@ let lastCaptionTop = '';
 
 function lerpActiveTheme(dt) {
   const target = THEMES[targetThemeId];
-  const k = Math.min(1, dt * 3.6);
+  const sweepActive = colorSweepProgress < 1.4;
+  const k = Math.min(1, dt * (sweepActive ? 8.5 : 3.6));
   activeTheme.needleDeep.lerp(target.needleDeep, k);
   activeTheme.needleMid.lerp(target.needleMid, k);
   activeTheme.needleBright.lerp(target.needleBright, k);
@@ -1696,7 +1777,12 @@ function animate() {
       ringWave = 0.0;
       document.getElementById('btn-scatter')?.classList.remove('active');
       musicBox.triggerChime('scatter');
-      fireworks.launchFinaleSalvo(activeTheme);
+      finaleElapsed = 0;
+      userDraggedInFinale = false;
+      autoThemeTimer = 0;
+      finaleThemeIdx = 0;
+      fireworks.launchFinaleSalvo(activeTheme, camera.aspect < 1.0);
+      triggerWaveThemeSwitch(FINALE_THEME_CYCLE[0]);
       btnMiniLetter?.classList.add('unlocked');
       introPhase = 'finale-tree';
 
@@ -1719,16 +1805,14 @@ function animate() {
       }
     }
   } else if (autoShowcase && introPhase === 'finale-tree') {
+    finaleElapsed += dt;
     autoThemeTimer += dt;
-    autoAuroraTimer += dt;
-    if (autoThemeTimer >= 9.0) {
+    const isOutOfCueOutro =
+      !lyricState.supported || !playback.playing || lyricState.songTime >= 196.4;
+    if (isOutOfCueOutro && autoThemeTimer >= 5.8) {
       autoThemeTimer = 0;
-      const curIdx = THEME_ORDER.indexOf(targetThemeId);
-      setTheme(THEME_ORDER[(curIdx + 1) % THEME_ORDER.length], { silent: true });
-    }
-    if (autoAuroraTimer >= 11.0) {
-      autoAuroraTimer = 0;
-      cycleAuroraStyle({ silent: true });
+      finaleThemeIdx = (finaleThemeIdx + 1) % FINALE_THEME_CYCLE.length;
+      triggerWaveThemeSwitch(FINALE_THEME_CYCLE[finaleThemeIdx]);
     }
     if (
       awaitingOutroModal &&
@@ -1753,6 +1837,50 @@ function animate() {
       photoGallery.resetCycle();
       document.getElementById('btn-scatter')?.classList.add('active');
       musicBox.triggerChime('scatter');
+    }
+  }
+
+  // Smoothly ramp finale atmosphere + bottom-to-top tree color sweep
+  const targetFinaleMix = introPhase === 'finale-tree' ? 1.0 : 0.0;
+  finaleMix += (targetFinaleMix - finaleMix) * Math.min(1, dt * 1.4);
+  if (colorSweepProgress < 1.45) {
+    colorSweepProgress += dt * 0.78;
+  } else {
+    colorSweepProgress = 2.0;
+  }
+
+  // 3-Act Slow Cinematic Ballad Camera Choreography during finale outro
+  if (introPhase === 'finale-tree' && !userDraggedInFinale) {
+    const f = getFraming();
+    const ft = finaleElapsed;
+    const tAct2 = THREE.MathUtils.smoothstep(ft, 6.5, 11.5);
+    const tAct3 = THREE.MathUtils.smoothstep(ft, 16.5, 22.5);
+
+    const zMul1 = 0.96;
+    const zMul2 = 0.79;
+    const zMul3 = 1.13 + Math.sin(Math.max(0, ft - 18) * 0.22) * 0.04;
+    const zMul = THREE.MathUtils.lerp(THREE.MathUtils.lerp(zMul1, zMul2, tAct2), zMul3, tAct3);
+
+    const yOff1 = -0.95;
+    const yOff2 = -0.15;
+    const yOff3 = 0.85;
+    const yOff = THREE.MathUtils.lerp(THREE.MathUtils.lerp(yOff1, yOff2, tAct2), yOff3, tAct3);
+
+    const tyOff = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.42, 0.15, tAct2), 0.55, tAct3);
+
+    const desiredZ = f.endZ * zMul;
+    const desiredY = Math.max(1.35, f.endY + yOff);
+    const desiredTargetY = f.targetY + tyOff;
+
+    const camDamp = Math.min(1, dt * 1.15);
+    camera.position.y += (desiredY - camera.position.y) * camDamp;
+    controls.target.y += (desiredTargetY - controls.target.y) * camDamp;
+    const horizLen = Math.hypot(camera.position.x, camera.position.z);
+    if (horizLen > 0.01) {
+      const nextHoriz = THREE.MathUtils.lerp(horizLen, desiredZ, camDamp);
+      const scale = nextHoriz / horizLen;
+      camera.position.x *= scale;
+      camera.position.z *= scale;
     }
   }
 
@@ -1795,6 +1923,7 @@ function animate() {
   fir.uniforms.uNeedleMid.value.copy(renderTheme.needleMid);
   fir.uniforms.uNeedleBright.value.copy(renderTheme.needleBright);
   fir.uniforms.uFrost.value.copy(renderTheme.frost);
+  fir.uniforms.uColorSweep.value = colorSweepProgress;
   fir.uniforms.uBark.value.copy(renderTheme.bark);
   fir.uniforms.uGlowAccent.value.copy(renderTheme.ribbonA);
 
@@ -1843,6 +1972,7 @@ function animate() {
     scatter: scatterMix,
     chorus: chorusMix,
     chorusDrop: chorusDropImpulse,
+    finale: finaleMix,
     snowIntensity: snowModes[snowModeIdx].value,
     theme: renderTheme,
     auroraWeights,
@@ -1869,7 +1999,16 @@ function animate() {
   camera.lookAt(controls.target);
   camera.updateMatrixWorld();
 
-  fireworks.update(dt, elapsed, experienceStarted && introTime > 7.2, renderTheme, audioBands, chorusMix);
+  fireworks.update(
+    dt,
+    elapsed,
+    experienceStarted && introTime > 7.2,
+    renderTheme,
+    audioBands,
+    chorusMix,
+    introPhase === 'finale-tree',
+    camera.aspect < 1.0
+  );
   photoGallery.update(
     dt,
     elapsed,

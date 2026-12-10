@@ -223,6 +223,11 @@ export function makeFir(cfg = TREE_CONFIG) {
     uNeedleMid: { value: new THREE.Color('#259870') },
     uNeedleBright: { value: new THREE.Color('#6fe6ad') },
     uFrost: { value: new THREE.Color('#dffdf2') },
+    uPrevNeedleDeep: { value: new THREE.Color('#0c4f3d') },
+    uPrevNeedleMid: { value: new THREE.Color('#259870') },
+    uPrevNeedleBright: { value: new THREE.Color('#6fe6ad') },
+    uPrevFrost: { value: new THREE.Color('#dffdf2') },
+    uColorSweep: { value: 2.0 },
     uBark: { value: new THREE.Color('#5a3c28') },
     uGlowAccent: { value: new THREE.Color('#ffcf6e') },
   };
@@ -346,6 +351,11 @@ export function makeFir(cfg = TREE_CONFIG) {
       uniform vec3 uNeedleMid;
       uniform vec3 uNeedleBright;
       uniform vec3 uFrost;
+      uniform vec3 uPrevNeedleDeep;
+      uniform vec3 uPrevNeedleMid;
+      uniform vec3 uPrevNeedleBright;
+      uniform vec3 uPrevFrost;
+      uniform float uColorSweep;
       uniform vec3 uBark;
       uniform vec3 uGlowAccent;
 
@@ -373,6 +383,13 @@ export function makeFir(cfg = TREE_CONFIG) {
         float randA = vTraits.z;
         float randB = vTraits.w;
 
+        // Bottom-to-top color wave sweep mask (0 = new theme below crest, 1 = prev theme above)
+        float sweepMask = smoothstep(uColorSweep - 0.14, uColorSweep + 0.06, vHeightNorm);
+        vec3 curDeep = mix(uNeedleDeep, uPrevNeedleDeep, sweepMask);
+        vec3 curMid = mix(uNeedleMid, uPrevNeedleMid, sweepMask);
+        vec3 curBright = mix(uNeedleBright, uPrevNeedleBright, sweepMask);
+        vec3 curFrost = mix(uFrost, uPrevFrost, sweepMask);
+
         // Soft circular bokeh particle
         float core = (1.0 - smoothstep(0.06, 0.5, dist));
         float halo = pow(max(0.0, 1.0 - dist * 2.0), 2.2);
@@ -388,17 +405,17 @@ export function makeFir(cfg = TREE_CONFIG) {
           // Twinkling crystalline frost / stardust tip synced to drum beat & lyric rhythm
           float twinkle = 0.66 + 0.16 * sin(uTime * 1.15 + randB * 6.2831);
           float rhythmPop = uBeat * (0.36 + 0.24 * randA) + uLyricPulse * 0.22;
-          color = mix(uFrost, uGlowAccent, randB * 0.4);
+          color = mix(curFrost, uGlowAccent, randB * 0.4);
           emissive = 0.82 + twinkle * 0.22 + rhythmPop + uAudio * 0.18;
         } else if (mat > 0.70) {
           // Frosted needle tips
-          color = mix(uNeedleBright, uFrost, 0.52 + 0.3 * light);
+          color = mix(curBright, curFrost, 0.52 + 0.3 * light);
           emissive = 0.66 + light * 0.22;
         } else {
           // Layered evergreen / themed foliage needles
           float t = clamp((mat - 0.17) / 0.45, 0.0, 1.0);
-          vec3 foliage = mix(uNeedleDeep, uNeedleMid, smoothstep(0.0, 0.65, t));
-          foliage = mix(foliage, uNeedleBright, smoothstep(0.5, 1.0, t) * (0.55 + 0.45 * light));
+          vec3 foliage = mix(curDeep, curMid, smoothstep(0.0, 0.65, t));
+          foliage = mix(foliage, curBright, smoothstep(0.5, 1.0, t) * (0.55 + 0.45 * light));
           color = foliage * (0.68 + 0.52 * light);
           emissive = 0.48 + light * 0.24;
         }
@@ -407,13 +424,13 @@ export function makeFir(cfg = TREE_CONFIG) {
         if (uPrism > 0.01 && mat >= 0.08) {
           float hue = fract(vHeightNorm * 0.75 + atan(vWorldPos.z, vWorldPos.x) * 0.15915 - uTime * 0.09);
           vec3 rainbow = hsl2rgb(vec3(hue, 0.82, 0.58));
-          color = mix(color, mix(rainbow, uFrost, step(0.75, mat) * 0.5), uPrism * 0.85);
+          color = mix(color, mix(rainbow, curFrost, step(0.75, mat) * 0.5), uPrism * 0.85);
           emissive += uPrism * 0.16;
         }
 
-        // Click energy wave gold/aurora shimmer
-        color = mix(color, uGlowAccent * 1.4, vWave * 0.78);
-        emissive += vWave * 0.9;
+        // Click / theme-sweep energy wave sweeping upward across foliage
+        color = mix(color, mix(uGlowAccent, vec3(1.0, 0.94, 0.80), 0.35) * 1.35, vWave * 0.85);
+        emissive += vWave * 0.95;
 
         // Scatter nebula glow lift (restrained to avoid washout)
         color = mix(color, mix(color, uGlowAccent, 0.3), uScatter * 0.32);
